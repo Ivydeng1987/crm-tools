@@ -159,9 +159,10 @@
                     <div class="search-area">
                         <div class="search-box">
                             <i class="fas fa-search"></i>
-                            <input type="text" id="searchInput" placeholder="搜索姓名/公司/行业...">
+                            <input type="text" id="searchInput" placeholder="搜索姓名/公司/行业/国家/跟进记录…，或说人话再点 AI搜索" oninput="onSearchInput()" style="width:340px;">
                             <button id="searchBtn">筛选</button>
                         </div>
+                        <button class="btn-primary" id="aiSearchBtn" onclick="runAiSearch()" style="padding:0.65rem 1.6rem;" title="用一句话描述要找的客户，例如：俄罗斯的高意向老客户、跟进记录里提到丝锥的">🤖 AI搜索</button>
                         <select class="filter-select" id="classFilter">
                             <option value="">全部分类</option>
                             <option value="潜在客户">潜在客户</option>
@@ -183,6 +184,8 @@
                 </div>
 
                 <input type="file" id="importFile" accept=".xlsx,.xls">
+
+                <div id="aiFilterBar" style="background:#eef6ff;border:1px solid #bfdbfe;border-radius:16px;padding:10px 16px;margin-bottom:12px;font-size:0.85rem;color:#1e3a8a;display:none;align-items:center;gap:12px;flex-wrap:wrap;"></div>
 
                 <div class="table-wrapper">
                     <table id="clientTable">
@@ -658,16 +661,167 @@
             sel.value = current;
         }
 
+        // ====== AI搜索：AI只把一句话拆成筛选条件，真正的筛选在本地用你自己的数据完成（订单数据不会发给AI）======
+        // 日期补零：CRM里手填的日期可能是 2026-9-3 这种不补零的写法，统一成 YYYY-MM-DD 再比较
+        function aiNormDate(s) {
+            let m = String(s || '').match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+            return m ? `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}` : '';
+        }
+        // CRM的列表函数叫 render()，这里给通用AI搜索代码一个统一的入口
+        function renderList() { render(); }
+
+        let aiFilter = null;
+        const AI_CFG = {
+            name: '外贸CRM', noun: '客户',
+            customerHint: '公司名称、联系人姓名/邮箱、国家（中英文都写，如["俄罗斯","Russia"]）；',
+            keywordHint: '行业、产品线、客户来源、跟进记录里提到的内容（产品、事件）、下一步动作等内容关键词。',
+            hay: x => { let c = x.c; let cts = normalizeContacts(c).map(p => `${p.name || ''} ${p.title || ''} ${p.email || ''} ${p.phone || ''}`).join(' '); let notes = (Array.isArray(c.followHistory) ? c.followHistory : []).map(f => f.note || '').join(' '); return `${c.company || ''} ${cts} ${c.country || ''} ${c.industry || ''} ${c.productLine || ''} ${c.source || ''} ${c.scale || ''} ${c.clientLevel || ''} ${c.intention || ''} ${c.nextAction || ''} ${notes}`; },
+            custHay: x => { let c = x.c; return `${c.company || ''} ${c.country || ''} ${normalizeContacts(c).map(p => `${p.name || ''} ${p.email || ''}`).join(' ')}`; },
+            dates: [
+                { key: 'nextFollow', label: '下次跟进日期', get: x => aiNormDate(x.c.nextFollowDate) },
+                { key: 'lastFollow', label: '最近跟进日期', get: x => { let h = Array.isArray(x.c.followHistory) ? x.c.followHistory : []; return aiNormDate(h.reduce((m, f) => (f.date && f.date > m ? f.date : m), '')); } }
+            ],
+            flags: [
+                { key: 'hot', label: '高意向', desc: '说"高意向/意向高"为true，"低意向/意向不高"为false', test: x => (x.c.intention || '').includes('高') },
+                { key: 'highLevel', label: '金牌/钻石客户', desc: '说"金牌/钻石/重点大客户"为true', test: x => /钻石|金牌/.test(x.c.clientLevel || '') },
+                { key: 'lead', label: '潜在客户', desc: '说"潜在客户/还没下过单"为true', test: x => x.cls.label === '潜在客户' },
+                { key: 'sample', label: '样品客户', desc: '说"样品客户/只下过一单"为true', test: x => x.cls.label === '样品客户' },
+                { key: 'repeat', label: '老客户', desc: '说"老客户/复购客户"为true', test: x => x.cls.label === '老客户' },
+                { key: 'overdue', label: '跟进已逾期', desc: '说"该跟进了/跟进逾期/过期没跟进"为true', test: (x, c) => { let d = aiNormDate(x.c.nextFollowDate); return !!d && d < c.today; } },
+                { key: 'dueToday', label: '今日待跟进', desc: '说"今天要跟进的"为true', test: (x, c) => aiNormDate(x.c.nextFollowDate) === c.today },
+                { key: 'remind', label: '老客户需跟进', desc: '说"老客户太久没下单/需要回访的老客户"为true', test: x => !!x.remind },
+                { key: 'stale', label: '潜在客户太久未联系', desc: '说"太久没联系的潜在客户/久未联系"为true', test: x => !!x.staleLead }
+            ],
+            items: null,
+            ctx: () => ({ today: getToday() })
+        };
+
+        function aiMatch(o, f, ctx) {
+            let hay = AI_CFG.hay(o).toLowerCase();
+            if (f.customers.length) {
+                let ch = AI_CFG.custHay(o).toLowerCase();
+                if (!f.customers.some(c => ch.includes(c.toLowerCase()))) return false;
+            }
+            for (let group of f.keywords) {
+                if (!group.some(w => hay.includes(String(w).toLowerCase()))) return false;
+            }
+            for (let d of AI_CFG.dates) {
+                let r = f.dates[d.key] || {};
+                let v = d.get(o) || '';
+                if (r.from && v < r.from) return false;
+                if (r.to && v > r.to) return false;
+            }
+            for (let fl of AI_CFG.flags) {
+                let want = f.flags[fl.key];
+                if (want === true && !fl.test(o, ctx)) return false;
+                if (want === false && fl.test(o, ctx)) return false;
+            }
+            return true;
+        }
+
+        function aiPreviewHtml(o, words) {
+            if (!AI_CFG.items || !words || !words.length) return '';
+            let items = AI_CFG.items(o) || [];
+            let ws = words.map(w => String(w).toLowerCase());
+            let text = it => `${it.name || ''} ${it.size || ''}`.toLowerCase();
+            let hit = items.filter(it => ws.some(w => text(it).includes(w)));
+            let show = (hit.length ? hit : items).slice(0, 3);
+            if (!show.length) return '';
+            let rows = show.map(it => `<div>${escapeHtml([it.name, it.size].filter(Boolean).join(' · '))}${it.qty ? ' ×' + escapeHtml(it.qty) : ''}</div>`).join('');
+            let total = hit.length ? hit.length : items.length;
+            let more = total > show.length ? `<div>…等${total}条</div>` : '';
+            return `<div style="font-size:0.75rem;color:#64748b;margin-top:4px;line-height:1.5;">${rows}${more}</div>`;
+        }
+
+        function aiDescribe(f) {
+            let parts = [];
+            if (f.customers.length) parts.push('客户/地区：' + f.customers.join(' 或 '));
+            f.keywords.forEach(g => parts.push('内容：' + g.join(' / ')));
+            AI_CFG.dates.forEach(d => { let r = f.dates[d.key] || {}; if (r.from || r.to) parts.push(`${d.label}：${r.from || '不限'} ~ ${r.to || '不限'}`); });
+            AI_CFG.flags.forEach(fl => { let v = f.flags[fl.key]; if (v === true) parts.push(fl.label); else if (v === false) parts.push('非' + fl.label); });
+            return parts.join('　｜　') || '没有识别出具体条件';
+        }
+
+        function aiShowBar(f) {
+            let bar = document.getElementById('aiFilterBar');
+            if (!bar) return;
+            if (!f) { bar.style.display = 'none'; bar.innerHTML = ''; return; }
+            bar.style.display = 'flex';
+            bar.innerHTML = `<span>🤖 AI理解为：<b>${escapeHtml(aiDescribe(f))}</b></span><span style="color:#64748b;">理解不对？改一改描述再搜一次</span><button class="btn btn-outline btn-sm" onclick="aiClear()">✕ 清除</button>`;
+        }
+
+        function aiClear() { aiFilter = null; aiShowBar(null); renderList(); }
+
+        function onSearchInput() {
+            // 继续打字就回到普通关键词搜索
+            if (aiFilter) { aiFilter = null; aiShowBar(null); }
+            renderList();
+        }
+
+        async function runAiSearch() {
+            let q = (document.getElementById('searchInput').value || '').trim();
+            if (!q) { showToast('先在搜索框里写一句话描述要找的内容', 'error'); return; }
+            let btn = document.getElementById('aiSearchBtn');
+            btn.disabled = true; btn.innerText = '🤖 搜索中...';
+            try {
+                let dateRules = AI_CFG.dates.map(d => `${d.key}From/${d.key}To：${d.label}范围，格式YYYY-MM-DD`).join('；');
+                let flagRules = AI_CFG.flags.map(fl => `${fl.key}：${fl.desc}`).join('\n  ');
+                let jsonShape = `{"customers":[],"keywords":[[]],${AI_CFG.dates.map(d => `"${d.key}From":"","${d.key}To":""`).join(',')}${AI_CFG.dates.length ? ',' : ''}"flags":{${AI_CFG.flags.map(fl => `"${fl.key}":null`).join(',')}}}`;
+                let systemPrompt = `你是外贸公司「${AI_CFG.name}」的搜索助手。今天是 ${getToday()}。
+用户会用一句话描述想找的${AI_CFG.noun}。请把它拆成筛选条件，只返回JSON，不要任何多余文字或markdown：
+${jsonShape}
+规则：
+- customers：${AI_CFG.customerHint}可中英文都写，如["迪拜","Dubai","UAE"]；没提就留空数组。
+- keywords：${AI_CFG.keywordHint}外层数组每一项是一个必须同时满足的条件，内层数组是这个条件的同义词/中英文写法（命中任意一个即可）。例如"3mm铣刀"→[["铣刀","end mill","milling"],["3mm","D3","3.0"]]。没有就留空数组。
+- 日期：${dateRules}。按今天推算（"去年"=上一个自然年，"上个月"=上一个自然月，"最近三个月"等）；没提就留空字符串。
+- flags：只有用户明确提到才填true/false，没提一律null。
+  ${flagRules}
+- 不要编造用户没说的条件。`;
+                let res = await fetch(`${WORKER_URL}/ai/parse-rfq`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-Access-Token': ACCESS_TOKEN },
+                    body: JSON.stringify({ systemPrompt, userMessage: q })
+                });
+                let data = await res.json();
+                if (!res.ok) throw new Error(data.error || 'AI服务出错');
+                let raw = String(data.text || '').trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim();
+                let parsed = JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1));
+                let strs = a => (Array.isArray(a) ? a : []).map(x => String(x).trim()).filter(Boolean);
+                let isDate = v => /^\d{4}-\d{2}-\d{2}$/.test(v || '');
+                let f = {
+                    customers: strs(parsed.customers),
+                    keywords: (Array.isArray(parsed.keywords) ? parsed.keywords : []).map(g => strs(Array.isArray(g) ? g : [g])).filter(g => g.length),
+                    dates: {}, flags: {}
+                };
+                AI_CFG.dates.forEach(d => { f.dates[d.key] = { from: isDate(parsed[d.key + 'From']) ? parsed[d.key + 'From'] : '', to: isDate(parsed[d.key + 'To']) ? parsed[d.key + 'To'] : '' }; });
+                let pf = parsed.flags || {};
+                AI_CFG.flags.forEach(fl => { f.flags[fl.key] = pf[fl.key] === true ? true : (pf[fl.key] === false ? false : null); });
+                let empty = !f.customers.length && !f.keywords.length
+                    && AI_CFG.dates.every(d => !f.dates[d.key].from && !f.dates[d.key].to)
+                    && AI_CFG.flags.every(fl => f.flags[fl.key] === null);
+                if (empty) throw new Error('没有从这句话里识别出筛选条件');
+                aiFilter = f;
+                aiShowBar(f);
+                renderList();
+            } catch (e) {
+                // AI不可用时退回普通关键词搜索，不会搜不出东西
+                aiFilter = null; aiShowBar(null); renderList();
+                showToast('AI搜索没成功（' + e.message + '），已改用普通关键词搜索', 'error');
+            } finally {
+                btn.disabled = false; btn.innerText = '🤖 AI搜索';
+            }
+        }
+
         // ========== 渲染列表 ==========
         async function render() {
             await fetchCustomerOrderData(); // 确保有数据用于分类计算（有缓存的话很快）
             let filtered = clients.filter(c => !c.deleted && !c.inPublicPool); // 公海客户默认从主列表隐藏
-            if (searchKeyword) {
-                let kw = searchKeyword.toLowerCase();
+            if (searchKeyword && !aiFilter) {
+                // 多个关键词用空格分开，需全部命中；范围含公司、联系人、行业、产品线、国家、下一步动作、跟进记录
+                let words = searchKeyword.toLowerCase().split(/\s+/).filter(Boolean);
                 filtered = filtered.filter(c => {
-                    let contacts = normalizeContacts(c);
-                    let contactMatch = contacts.some(p => (p.name||'').toLowerCase().includes(kw) || (p.email||'').toLowerCase().includes(kw));
-                    return contactMatch || (c.company && c.company.toLowerCase().includes(kw)) || (c.industry && c.industry.toLowerCase().includes(kw));
+                    let hay = AI_CFG.hay({ c }).toLowerCase();
+                    return words.every(w => hay.includes(w));
                 });
             }
             let today = getToday();
@@ -696,6 +850,12 @@
                 displayList = enriched.filter(x => x.remind);
             } else if (specialFilterValue === 'staleLead') {
                 displayList = enriched.filter(x => x.staleLead);
+            }
+
+            // AI搜索：只影响下面表格显示的行，不影响上面的统计数字
+            if (aiFilter) {
+                let aiCtx = AI_CFG.ctx();
+                displayList = displayList.filter(x => aiMatch(x, aiFilter, aiCtx));
             }
 
             // 按意向→客户等级排序：高意向优先，同意向内再按钻石>金牌>银牌>基础排
@@ -1135,8 +1295,9 @@
         async function initCRM() {
             await loadFromCloud();
             await populateLinkedCustomerSelect();
-            document.getElementById("searchBtn").onclick = () => { searchKeyword = document.getElementById("searchInput").value; render(); };
-            document.getElementById("clearSearchBtn").onclick = () => { document.getElementById("searchInput").value = ""; searchKeyword = ""; document.getElementById("classFilter").value = ""; classFilterValue = ""; specialFilterValue = ""; render(); };
+            document.getElementById("searchBtn").onclick = () => { aiFilter = null; aiShowBar(null); searchKeyword = document.getElementById("searchInput").value; render(); };
+            document.getElementById("searchInput").addEventListener("keydown", e => { if (e.key === "Enter") document.getElementById("searchBtn").click(); });
+            document.getElementById("clearSearchBtn").onclick = () => { document.getElementById("searchInput").value = ""; searchKeyword = ""; document.getElementById("classFilter").value = ""; classFilterValue = ""; specialFilterValue = ""; aiFilter = null; aiShowBar(null); render(); };
             document.getElementById("classFilter").onchange = (e) => { classFilterValue = e.target.value; render(); };
             document.getElementById("showAddFormBtn").onclick = async () => { await resetForm(); document.getElementById("formPanel").style.display = "block"; };
             document.getElementById("cancelFormBtn").onclick = resetForm;
