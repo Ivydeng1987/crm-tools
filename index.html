@@ -115,8 +115,34 @@
         .cloud-icon { color: #2d6e4b; margin-right: 4px; }
         .hint-box { background: #fff8e6; border: 1px solid #f0d999; border-radius: 16px; padding: 0.8rem 1.2rem; font-size: 0.8rem; color: #7a5c14; margin-bottom: 1rem; }
     </style>
+<style>
+#vbar,#vbox{font:14px/1.65 system-ui,sans-serif;color:#173849;letter-spacing:.01em}
+#vbar{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px;align-items:center}
+#vbox{margin:auto;width:min(1100px,96vw);max-width:96vw;max-height:90vh;padding:0;border:0;border-radius:18px;background:#f3f6f8;box-shadow:0 25px 80px #0b203855}
+#vbox::backdrop{background:#0d263a99}
+#vbox header{position:sticky;top:0;z-index:3;background:#123347;color:white;padding:16px 22px;display:flex;justify-content:space-between;align-items:center;font-size:18px;font-weight:650}
+#vbox main{padding:18px;overflow-wrap:anywhere}
+#vbar button,#vbox button,.vgo{font:600 14px system-ui;cursor:pointer;border-radius:9px;padding:10px 14px;background:white;color:#17445e;border:1px solid #cfdee6;box-shadow:none;margin:2px}
+#vbar button:hover,#vbox button:hover,.vgo:hover,#vbox button.on,#vbar button:first-child,#vbox .primary{background:#086859;color:white;border-color:#086859}
+#vbox button:disabled{opacity:.4;cursor:default}
+.vgo{font-size:12px;padding:5px;color:#007263}
+#vbox section{margin:12px 0;border:1px solid #dde6ed;background:white;padding:16px;border-radius:13px;white-space:normal}
+#vbox p{margin:7px 0;white-space:pre-wrap}
+#vbox .muted,#vbar small{color:#536c80;font-size:13px}
+#vbox .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:10px;margin:10px 0}
+#vbox input:not([type=checkbox]),#vbox select,#vbox textarea{width:100%;border:1px solid #bdced9;border-radius:7px;color:#16364a;background:white;padding:9px;display:block;font:14px/1.55 system-ui;min-width:0}
+#vbox textarea{min-height:88px;resize:vertical}
+#vbox label{display:block;color:#446072;font-size:13px}
+#vbox .warn{color:#a2450a;background:#fff1df;padding:8px;border-radius:7px}
+#vbox .row{padding:10px 0;border-bottom:1px solid #e8eef2;display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+#vbox .row>span{flex:1;min-width:150px}
+#vbox b{color:#11445c}
+#vbox .number{font-size:24px;color:#006c61;display:block}
+#vbox h3{margin:14px 0 5px;font-size:16px}
+#vbox input[type=checkbox]{width:17px;height:17px;vertical-align:middle;accent-color:#086859}
+</style>
 </head>
-<body>
+<body data-mode="1">
     <div id="lockScreen" class="lock-screen">
         <div class="lock-card">
             <h2><i class="fas fa-lock"></i> 外贸CRM</h2>
@@ -129,17 +155,15 @@
 
     <div id="mainApp" class="main-app">
         <div class="container">
+            <div id="unsynced" hidden role="alert" style="position:sticky;top:0;z-index:1000;padding:14px;border:1px solid #dd863c;background:#fff1dd;color:#873100;border-radius:10px;margin:10px 0">
+<strong id="saveNotice"></strong> <button class="btn-primary" id="saveAgain" onclick="retrySync()">再次保存</button> <button class="btn-secondary" onclick="backupAllData()">导出当前备份</button></div>
+<div class="header" id="crmHead"><h1>👥 客户管理 <span>v3.1</span></h1>
+<div class="header-right">
+<button data-act="find">👤 客户资料库</button><button data-act="download">💾 备份全部数据</button><button data-act="backup">📥 导入备份数据</button>
+<button id="changePwdBtn">🔑 改密</button><button data-act="logout">🔒 锁定</button></div></div><div id="vbar"></div><dialog id="vbox"></dialog>
             <div id="saveToast" class="save-toast"><i class="fas fa-cloud-upload-alt"></i> 已同步到云端</div>
             
-            <div class="header">
-                <div class="logo-area">
-                    <div class="logo-icon"><i class="fas fa-cloud-upload-alt"></i></div>
-                    <div class="title">
-                        <h1>刀具·泵阀 CRM <button id="changePwdBtn" class="change-pwd-btn"><i class="fas fa-key"></i> 修改密码</button></h1>
-                        <span><i class="fas fa-database"></i> 云端同步 | 多设备自动同步</span>
-                    </div>
-                </div>
-                <div class="stats">
+            <div id="overviewCards"><div class="stats">
                     <div class="stat-item"><span class="stat-value" id="totalClients">0</span> <span class="stat-label">总客户</span></div>
                     <div class="stat-item" id="hotLeadsStat" style="cursor:pointer;" onclick="toggleSpecialFilter('hotLeads')" title="点击查看高意向的客户"><span class="stat-value" id="hotLeads">0</span> <span class="stat-label">高意向</span></div>
                     <div class="stat-item" id="dueTodayStat" style="cursor:pointer;" onclick="toggleSpecialFilter('dueToday')" title="点击查看今日待跟进的客户"><span class="stat-value" id="dueTodayCount">0</span> <span class="stat-label">今日待跟进</span></div>
@@ -206,8 +230,8 @@
                     <div class="form-group"><label>产品线</label><input type="text" id="productLine"></div>
                     <div class="form-group"><label>规模</label><select id="scale"><option>1-10人</option><option>11-50人</option><option>51-200人</option><option>201-500人</option><option>500+人</option></select></div>
                     <div class="form-group"><label>客户等级</label><select id="clientLevel"><option>钻石⭐</option><option>金牌🥇</option><option>银牌🥈</option><option>基础⚪</option></select></div>
-                    <div class="form-group"><label>意向等级</label><select id="intention"><option>高意向🔥</option><option>中意向⭐</option><option>低意向🍃</option></select></div>
-                    <div class="form-group"><label>客户来源</label><select id="source"><option>展会</option><option>网络搜索</option><option>客户推荐</option><option>社交媒体</option><option>官网</option><option>B端平台</option></select></div>
+                    <div class="form-group"><label>意向等级</label><select id="intention"><option>未知</option><option>高意向🔥</option><option>中意向⭐</option><option>低意向🍃</option></select></div>
+                    <div class="form-group"><label>客户来源</label><select id="source"><option>待核实</option><option>Google 主动开发</option><option>官网询盘</option><option>Google 广告</option><option>LinkedIn</option><option>Facebook</option><option>转介绍</option><option>展会</option><option>网络搜索</option><option>客户推荐</option><option>社交媒体</option><option>官网</option><option>B端平台</option></select></div>
                     <div class="form-group"><label>分类覆盖（不选=自动判断）</label><select id="classOverride"><option value="">-- 自动判断 --</option><option value="潜在客户">强制：潜在客户</option><option value="样品客户">强制：样品客户</option><option value="老客户">强制：老客户</option></select></div>
                     <div class="form-group"><label>老客户跟进周期（天）</label><input type="number" id="followUpCycleDays" placeholder="如：90"></div>
                     <div class="form-group"><label>下次跟进</label><input type="date" id="nextFollowDate"></div>
@@ -243,7 +267,7 @@
                 </div>
             </div>
 
-            <div class="footer-note">🔒 云端同步 | 任何电脑打开自动同步 | 换电脑数据不丢失</div>
+            
         </div>
     </div>
 
@@ -276,498 +300,727 @@
     </div>
 
     <script>
-        // ========== 配置（Key已藏进Worker，不再暴露）==========
-        const BIN_ID = "69ca405a36566621a85fc22b";
-        const CUSTOMER_ORDER_BIN_ID = "6a7e7e1bda38895dfee28007"; // 客户下单系统Bin（只读，用于统计订单次数）
-        const QUOTATION_BIN_ID = "6a82ce05da38895dfeee1354"; // 报价系统Bin（只读，用于查看该客户的报价记录）
-        const WORKER_URL = "https://sunlit-proxy.ivy-3fc.workers.dev";
-        const ACCESS_TOKEN = "RBhCP4O1yvwxN7nB9oMoQCzuj2ZnF3M9daOE76fRVtk";
+// ========== 配置（Key已藏进Worker，不再暴露）==========
+const BIN_ID = '69ca405a36566621a85fc22b';
+const CUSTOMER_ORDER_BIN_ID = '6a7e7e1bda38895dfee28007'; // 客户下单系统Bin（只读，用于统计订单次数）
+const QUOTATION_BIN_ID = '6a82ce05da38895dfeee1354'; // 报价系统Bin（只读，用于查看该客户的报价记录）
+const WORKER_URL = 'https://sunlit-proxy.ivy-3fc.workers.dev/v3';
 
-        let currentPwd = localStorage.getItem("crm_password") || "admin123";
-        let clients = [];
-        let searchKeyword = "";
-        let classFilterValue = "";
-        let specialFilterValue = ""; // '' | 'dueToday' | 'lapsedReturning' —— 点统计卡片触发的快捷筛选
-        let editId = null;
-        let customerOrderCache = null; // 缓存下单系统的订单+客户目录，避免重复拉取
+let currentPwd = '',
+  revision = '',
+  baseData = '';
+let clients = [];
+let searchKeyword = '';
+let classFilterValue = '';
+let specialFilterValue = ''; // '' | 'dueToday' | 'lapsedReturning' —— 点统计卡片触发的快捷筛选
+let editId = null;
+let customerOrderCache = null; // 缓存下单系统的订单+客户目录，避免重复拉取
 
-        function unlock() {
-            let pwd = document.getElementById("passwordInput").value;
-            if (pwd === currentPwd) {
-                document.getElementById("lockScreen").style.display = "none";
-                document.getElementById("mainApp").style.display = "block";
-                initCRM();
-            } else {
-                document.getElementById("lockError").innerText = "❌ 密码错误";
-            }
-        }
+async function unlock() {
+  const btn = document.getElementById('unlockBtn');
+  if (btn.disabled) return;
+  btn.disabled = true;
+  currentPwd = document.getElementById('passwordInput').value;
+  try {
+    if (!(await loadFromCloud())) throw Error();
+    document.getElementById('passwordInput').value = '';
+    document.getElementById('lockScreen').style.display = 'none';
+    document.getElementById('mainApp').style.display = 'block';
+    try {
+      localStorage.removeItem('crm_password');
+    } catch {}
+    await initCRM();
+    V.ready();
+  } catch {
+    document.getElementById('lockError').innerText = '无法登录，请检查密码、网络和新版代理部署';
+  } finally {
+    btn.disabled = false;
+  }
+}
+async function changePwd() {
+  let old = prompt('当前密码:');
+  if (old !== currentPwd) {
+    alert('密码错误');
+    return;
+  }
+  let newp = prompt('新密码(至少10位):');
+  if (!newp || newp.length < 10) {
+    alert('至少10位');
+    return;
+  }
+  let confirmp = prompt('确认新密码:');
+  if (newp !== confirmp) {
+    alert('不一致');
+    return;
+  }
+  if (!canChange() || !(await saveToCloud(newp))) return;
+  alert('✅ 密码修改成功，已同步到云端');
+}
 
-        async function changePwd() {
-            let old = prompt("当前密码:");
-            if (old !== currentPwd) { alert("密码错误"); return; }
-            let newp = prompt("新密码(至少4位):");
-            if (!newp || newp.length < 4) { alert("至少4位"); return; }
-            let confirmp = prompt("确认新密码:");
-            if (newp !== confirmp) { alert("不一致"); return; }
-            currentPwd = newp;
-            localStorage.setItem("crm_password", currentPwd);
-            await saveToCloud();
-            alert("✅ 密码修改成功，已同步到云端");
-        }
+// ========== 云端同步（走Worker中转，不暴露真实Key）==========
+let cloudEverLoaded = false; // 本次打开页面后是否成功从云端读取过数据
 
-        // ========== 云端同步（走Worker中转，不暴露真实Key）==========
-        let cloudEverLoaded = false; // 本次打开页面后是否成功从云端读取过数据
+async function loadFromCloud() {
+  try {
+    const response = await fetch(`${WORKER_URL}/bin/${BIN_ID}/latest`, {
+      headers: { 'X-CRM-Password': encodeURIComponent(currentPwd) },
+    });
+    if (response.ok) {
+      const data = await response.json();
+      let record = data.record;
+      if (record && typeof record === 'object' && !Array.isArray(record)) {
+        if (!Array.isArray(record.clients)) throw new Error('客户数据格式异常');
+        clients = record.clients;
+      } else throw Error();
+      if (!data.revision) throw Error();
+      revision = data.revision;
+      baseData = JSON.stringify(clients);
+      cloudEverLoaded = true;
+      saveLocal();
+      render();
+      updateSyncStatus(true, '已同步云端');
+      document.getElementById('retrySyncBtn').style.display = 'none';
+      return true;
+    }
+  } catch {}
+  return false;
+}
+let saving = false,
+  pending = false,
+  passwordUncertain = false;
+function canChange() {
+  if (passwordUncertain) alert('已暂停写入，请导出本机记录并刷新核对。');
+  else if (!cloudEverLoaded) alert('未读到云端数据，请先重试同步，再修改。');
+  else if (saving) alert('保存中，请稍候。');
+  else if (pending) alert('上次修改尚未确认，请先点击重试同步。');
+  else return true;
+  return false;
+}
+window.addEventListener('beforeunload', (e) => {
+  if (pending || saving) {
+    e.preventDefault();
+    e.returnValue = '';
+  }
+});
+let formRetry = false;
+const draftPrefix = 'sunlit3.' + BIN_ID + '.';
+function saveNotice() {
+  const el = (id) => document.getElementById(id);
+  el('unsynced').hidden = !pending;
+  el('saveAgain').hidden = passwordUncertain;
+  el('saveAgain').disabled = saving;
+  el('saveAgain').textContent = saving ? '正在核对…' : '再次保存';
+  let safe = false;
+  try {
+    safe = localStorage.getItem(draftPrefix + 'draft') === JSON.stringify(clients);
+  } catch {}
+  el('saveNotice').textContent =
+    (passwordUncertain
+      ? '云端有新版本，已暂停覆盖。请先导出，再刷新核对。'
+      : '云端尚未确认。恢复网络后点「再次保存」。') +
+    (safe ? '本机有草稿。' : '本机也未确认保存，请立即导出，勿关闭页面。');
+  if (formRetry) {
+    el('saveClientBtn').textContent = saving ? '正在保存…' : pending ? '再次保存' : '保存';
+    el('saveClientBtn').disabled = saving || passwordUncertain;
+    el('formPanel')
+      .querySelectorAll('input,textarea,select,button')
+      .forEach((x) => {
+        if (x.id !== 'saveClientBtn') x.disabled = pending || saving;
+      });
+  }
+}
+async function saveToCloud(newPassword) {
+  if (!cloudEverLoaded || saving || passwordUncertain) return false;
+  const changing = newPassword !== undefined;
+  if (changing && pending) return false;
+  saving = true;
+  if (pending || formRetry) saveNotice();
+  const retry = document.getElementById('retrySyncBtn');
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 25000);
+  try {
+    updateSyncStatus(false, '正在保存…');
+    let response = await fetch(`${WORKER_URL}/bin/${BIN_ID}`, {
+      method: 'PUT',
+      signal: controller.signal,
+      headers: { 'Content-Type': 'application/json', 'X-CRM-Password': encodeURIComponent(currentPwd) },
+      body: JSON.stringify({ revision, newPassword, clients }),
+    });
+    if (response.status === 409 && !changing) {
+      const check = await fetch(`${WORKER_URL}/bin/${BIN_ID}/latest`, {
+        headers: { 'X-CRM-Password': encodeURIComponent(currentPwd) },
+        cache: 'no-store',
+        signal: controller.signal,
+      });
+      if (!check.ok) throw Error();
+      const state = await check.clone().json();
+      if (state.revision && JSON.stringify(state.record?.clients) === JSON.stringify(clients))
+        response = check;
+    }
+    if (response.status === 409) {
+      V.conflict();
+      return false;
+    }
+    if (!response.ok) throw new Error();
+    const data = await response.json();
+    if (!data.revision || JSON.stringify(data.record?.clients) !== JSON.stringify(clients)) throw Error();
+    if (changing) currentPwd = newPassword;
+    revision = data.revision;
+    baseData = JSON.stringify(clients);
+    V.saved();
+    pending = false;
+    retry.style.display = 'none';
+    updateSyncStatus(true, '已同步云端');
+    return true;
+  } catch {
+    if (changing) {
+      passwordUncertain = true;
+      updateSyncStatus(false, '密码变更未确认');
+      alert('密码变更未确认，请刷新页面重新读取云端密码，再登录。');
+    } else {
+      pending = true;
+      updateSyncStatus(false, '云端保存未确认');
+      retry.style.display = 'inline-flex';
+      alert(
+        '云端保存未确认。修改仍在当前页面，请勿关闭或重复录入。恢复网络后点击重试同步。如果其他设备已修改数据，请先导出备份并核对。',
+      );
+    }
+    return false;
+  } finally {
+    clearTimeout(timer);
+    saving = false;
+    saveNotice();
+  }
+}
 
-        async function loadFromCloud() {
-            try {
-                const response = await fetch(`${WORKER_URL}/bin/${BIN_ID}/latest`, {
-                    headers: { 'X-Access-Token': ACCESS_TOKEN }
-                });
-                if (response.ok) {
-                    const data = await response.json();
-                    let record = data.record;
-                    if (record && typeof record === 'object' && !Array.isArray(record)) {
-                        clients = Array.isArray(record.clients) ? record.clients : [];
-                        if (record.password) {
-                            currentPwd = record.password;
-                            localStorage.setItem("crm_password", currentPwd);
-                        }
-                    } else if (Array.isArray(record)) {
-                        // 兼容旧格式：云端之前直接存的是客户数组
-                        clients = record;
-                    }
-                    cloudEverLoaded = true;
-                    saveLocal();
-                    render();
-                    updateSyncStatus(true, "已同步云端");
-                    document.getElementById('retrySyncBtn').style.display = 'none';
-                } else {
-                    throw new Error("加载失败");
-                }
-            } catch (e) {
-                console.log("加载云端失败，使用本地备份", e);
-                loadLocal();
-                updateSyncStatus(false, "离线模式");
-                document.getElementById('retrySyncBtn').style.display = 'inline-flex';
-            }
-        }
+function saveLocal() {
+  V.stage();
+}
+// 手动重试：还没成功读过云端时重试=重新读（避免拿本地空/旧数据覆盖云端）；
+// 已经成功读过云端、是后续保存失败时，重试=重新推送当前数据
+async function retrySync() {
+  if (saving || passwordUncertain) return;
+  let btn = document.getElementById('retrySyncBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fas fa-sync-alt"></i> 正在重试...';
+  if (!cloudEverLoaded) {
+    await loadFromCloud();
+  } else {
+    if (pending && (await saveToCloud())) {
+      if (formRetry) {
+        formRetry = false;
+        await resetForm();
+      }
+      await render();
+      showToast('已重新同步到云端');
+    }
+  }
+  btn.disabled = false;
+  btn.innerHTML = '<i class="fas fa-sync-alt"></i> 重试同步';
+}
 
-        async function saveToCloud() {
-            try {
-                const response = await fetch(`${WORKER_URL}/bin/${BIN_ID}`, {
-                    method: 'PUT',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-Access-Token': ACCESS_TOKEN
-                    },
-                    body: JSON.stringify({ password: currentPwd, clients: clients })
-                });
-                if (response.ok) {
-                    updateSyncStatus(true, "已同步云端");
-                    showToast("已同步到云端");
-                    document.getElementById('retrySyncBtn').style.display = 'none';
-                } else {
-                    updateSyncStatus(false, "同步失败");
-                    document.getElementById('retrySyncBtn').style.display = 'inline-flex';
-                }
-            } catch (e) {
-                console.error("保存失败", e);
-                updateSyncStatus(false, "同步失败");
-                document.getElementById('retrySyncBtn').style.display = 'inline-flex';
-            }
-        }
+function backupAllData() {
+  let payload = { exportedAt: new Date().toISOString(), clients };
+  let blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  let url = URL.createObjectURL(blob);
+  let a = document.createElement('a');
+  a.href = url;
+  a.download = `外贸CRM_备份_${getToday()}.json`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  showToast('备份文件已下载');
+}
 
-        function saveLocal() { localStorage.setItem("crm_backup", JSON.stringify(clients)); }
-        function loadLocal() {
-            const stored = localStorage.getItem("crm_backup");
-            if (stored) clients = JSON.parse(stored);
-            else clients = [];
-            render();
-        }
+// 通用合并工具：按唯一key合并，备份里有、当前数据里没有的才补进来；
+// 已经存在的（key相同）一律跳过，不覆盖当前正在用的数据，避免用旧备份把新改动冲掉
+function mergeArrayByKey(current, backupArr, keyFn) {
+  if (!Array.isArray(backupArr)) return 0;
+  let existingKeys = new Set(current.map(keyFn).filter((k) => k !== undefined && k !== null && k !== ''));
+  let added = 0;
+  backupArr.forEach((item) => {
+    let key = keyFn(item);
+    if (key === undefined || key === null || key === '') return;
+    if (!existingKeys.has(key)) {
+      current.push(item);
+      existingKeys.add(key);
+      added++;
+    }
+  });
+  return added;
+}
 
-        // 手动重试：还没成功读过云端时重试=重新读（避免拿本地空/旧数据覆盖云端）；
-        // 已经成功读过云端、是后续保存失败时，重试=重新推送当前数据
-        async function retrySync() {
-            let btn = document.getElementById('retrySyncBtn');
-            btn.disabled = true;
-            btn.innerHTML = '<i class="fas fa-sync-alt"></i> 正在重试...';
-            if (!cloudEverLoaded) {
-                await loadFromCloud();
-            } else {
-                await saveToCloud();
-            }
-            btn.disabled = false;
-            btn.innerHTML = '<i class="fas fa-sync-alt"></i> 重试同步';
-        }
+// 导入之前"备份全部数据"导出的那种JSON文件——不是Excel，是原始数据本身，
+// 用来应对"云端一度连不上、客户资料只存在本地这台设备"的情况：换一台设备/重新打开时，
+// 把之前下载的备份文件导入进来，跟当前数据合并，不会覆盖已经在用的记录。
+async function importBackupData(event) {
+  let file = event.target.files[0];
+  if (!file) return;
+  try {
+    let text = await file.text();
+    let backup = JSON.parse(text);
 
-        function backupAllData() {
-            let payload = { exportedAt: new Date().toISOString(), clients };
-            let blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-            let url = URL.createObjectURL(blob);
-            let a = document.createElement('a');
-            a.href = url;
-            a.download = `外贸CRM_备份_${getToday()}.json`;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            URL.revokeObjectURL(url);
-            showToast('备份文件已下载');
-        }
+    if (!backup || typeof backup !== 'object' || Array.isArray(backup)) {
+      showToast('文件格式不对，这不是一份有效的备份文件', 'error');
+      return;
+    }
+    if (!Array.isArray(backup.clients)) {
+      showToast('文件里没有找到客户数据，确认是不是CRM导出的备份文件', 'error');
+      return;
+    }
 
-        // 通用合并工具：按唯一key合并，备份里有、当前数据里没有的才补进来；
-        // 已经存在的（key相同）一律跳过，不覆盖当前正在用的数据，避免用旧备份把新改动冲掉
-        function mergeArrayByKey(current, backupArr, keyFn) {
-            if (!Array.isArray(backupArr)) return 0;
-            let existingKeys = new Set(current.map(keyFn).filter(k => k !== undefined && k !== null && k !== ''));
-            let added = 0;
-            backupArr.forEach(item => {
-                let key = keyFn(item);
-                if (key === undefined || key === null || key === '') return;
-                if (!existingKeys.has(key)) {
-                    current.push(item);
-                    existingKeys.add(key);
-                    added++;
-                }
-            });
-            return added;
-        }
+    if (!canChange()) return;
+    if (backup.clients.some((c) => !c.id || !/^[-\w]+$/.test(c.id) || !c.company))
+      throw Error('请核对编号、公司名称');
+    let addedClients = mergeArrayByKey(clients, backup.clients, (c) => c.id);
 
-        // 导入之前"备份全部数据"导出的那种JSON文件——不是Excel，是原始数据本身，
-        // 用来应对"云端一度连不上、客户资料只存在本地这台设备"的情况：换一台设备/重新打开时，
-        // 把之前下载的备份文件导入进来，跟当前数据合并，不会覆盖已经在用的记录。
-        async function importBackupData(event) {
-            let file = event.target.files[0];
-            if (!file) return;
-            try {
-                let text = await file.text();
-                let backup = JSON.parse(text);
+    if (addedClients === 0) {
+      showToast('导入完成，但备份里的客户当前数据里都已经有了，没有新增任何内容');
+    } else {
+      saveLocal();
+      const synced = await saveToCloud();
+      await render();
+      if (synced) showToast(`导入完成：新增 ${addedClients} 个客户`);
+    }
+  } catch (e) {
+    showToast('导入失败，文件可能已损坏或格式不对：' + e.message, 'error');
+  } finally {
+    event.target.value = ''; // 清空选择，方便需要时重复导入同一个文件
+  }
+}
 
-                if (!backup || typeof backup !== 'object' || Array.isArray(backup)) {
-                    showToast('文件格式不对，这不是一份有效的备份文件', 'error');
-                    return;
-                }
-                if (!Array.isArray(backup.clients)) {
-                    showToast('文件里没有找到客户数据，确认是不是CRM导出的备份文件', 'error');
-                    return;
-                }
-
-                let addedClients = mergeArrayByKey(clients, backup.clients, c => c.id);
-
-                if (addedClients === 0) {
-                    showToast('导入完成，但备份里的客户当前数据里都已经有了，没有新增任何内容');
-                } else {
-                    saveLocal();
-                    await saveToCloud();
-                    await render();
-                    showToast(`导入完成：新增 ${addedClients} 个客户`);
-                }
-            } catch (e) {
-                showToast('导入失败，文件可能已损坏或格式不对：' + e.message, 'error');
-            } finally {
-                event.target.value = ''; // 清空选择，方便需要时重复导入同一个文件
-            }
-        }
-
-        // ========== 只读拉取客户下单系统数据（用于自动统计订单次数）==========
-        async function fetchCustomerOrderData() {
-            if (customerOrderCache) return customerOrderCache;
-            try {
-                let res = await fetch(`${WORKER_URL}/bin/${CUSTOMER_ORDER_BIN_ID}/latest`, { headers: { 'X-Access-Token': ACCESS_TOKEN } });
-                if (res.ok) {
-                    let json = await res.json();
-                    let r = json.record;
-                    if (r && typeof r === 'object') {
-                        customerOrderCache = {
-                            orders: Array.isArray(r.orders) ? r.orders : [],
-                            customers: Array.isArray(r.customers) ? r.customers : []
-                        };
-                        return customerOrderCache;
-                    }
-                }
-            } catch (e) { console.error('拉取下单系统数据失败:', e); }
-            customerOrderCache = { orders: [], customers: [] };
-            return customerOrderCache;
-        }
-
-        // ========== 只读拉取报价系统数据（用于查看某客户的报价记录）==========
-        let quotationCache = null;
-        async function fetchQuotationData() {
-            if (quotationCache) return quotationCache;
-            try {
-                let res = await fetch(`${WORKER_URL}/bin/${QUOTATION_BIN_ID}/latest`, { headers: { 'X-Access-Token': ACCESS_TOKEN } });
-                if (res.ok) {
-                    let json = await res.json();
-                    let r = json.record;
-                    if (r && typeof r === 'object' && Array.isArray(r.quotes)) {
-                        quotationCache = r.quotes.filter(q => !q.deleted);
-                        return quotationCache;
-                    }
-                }
-            } catch (e) { console.error('拉取报价系统数据失败:', e); }
-            quotationCache = [];
-            return quotationCache;
-        }
-
-        window.viewQuoteHistory = async function(id) {
-            let c = clients.find(c => c.id === id);
-            if (!c) return;
-            let allQuotes = await fetchQuotationData();
-            let normalize = s => (s || '').trim().toLowerCase();
-            let targetName = normalize(c.company);
-            let matching = allQuotes.filter(q => normalize(q.customerCompany) === targetName);
-            matching.sort((a, b) => (b.quoteDate || '').localeCompare(a.quoteDate || ''));
-
-            if (matching.length === 0) {
-                alert(`${c.company} 目前没有报价记录\n\n（匹配依据是CRM的"公司"字段和报价系统的客户名称——已忽略首尾空格和大小写差异。如果确实报过价还是查不到，可能是报价单当时没有真正同步到云端，回报价系统那边刷新页面确认一下那份报价单是否还在、右上角状态是否显示"已同步云端"）`);
-                return;
-            }
-            let lines = matching.map(q => {
-                let itemCount = (q.items || []).length;
-                return `${q.quoteDate}　${q.quoteNo}　${q.series}　${itemCount}条货品`;
-            });
-            alert(`${c.company} 的报价记录（共${matching.length}份）：\n\n${lines.join('\n')}`);
+// ========== 只读拉取客户下单系统数据（用于自动统计订单次数）==========
+async function fetchCustomerOrderData() {
+  if (customerOrderCache) return customerOrderCache;
+  try {
+    let res = await fetch(`${WORKER_URL}/bin/${CUSTOMER_ORDER_BIN_ID}/latest`, {
+      headers: { 'X-CRM-Password': encodeURIComponent(currentPwd) },
+    });
+    if (res.ok) {
+      let json = await res.json();
+      let r = json.record;
+      if (r && typeof r === 'object') {
+        customerOrderCache = {
+          orders: Array.isArray(r.orders) ? r.orders : [],
+          customers: Array.isArray(r.customers) ? r.customers : [],
         };
+        return customerOrderCache;
+      }
+    }
+  } catch (e) {
+    console.error('拉取下单系统数据失败:', e);
+  }
+  customerOrderCache = { orders: [], customers: [] };
+  return customerOrderCache;
+}
 
-        function updateSyncStatus(isOnline, msg) {
-            const el = document.getElementById("syncStatus");
-            if (isOnline) {
-                el.innerHTML = '<i class="fas fa-cloud-upload-alt cloud-icon"></i> ' + msg;
-                el.style.background = "#d9e6cf";
-            } else {
-                el.innerHTML = '<i class="fas fa-database"></i> ' + msg;
-                el.style.background = "#f0e2d4";
-            }
-        }
+// ========== 只读拉取报价系统数据（用于查看某客户的报价记录）==========
+let quotationCache = null;
+async function fetchQuotationData() {
+  if (quotationCache) return quotationCache;
+  try {
+    let res = await fetch(`${WORKER_URL}/bin/${QUOTATION_BIN_ID}/latest`, {
+      headers: { 'X-CRM-Password': encodeURIComponent(currentPwd) },
+    });
+    if (res.ok) {
+      let json = await res.json();
+      let r = json.record;
+      if (r && typeof r === 'object' && Array.isArray(r.quotes)) {
+        quotationCache = r.quotes.filter((q) => !q.deleted);
+        return quotationCache;
+      }
+    }
+  } catch (e) {
+    console.error('拉取报价系统数据失败:', e);
+  }
+  quotationCache = [];
+  return quotationCache;
+}
 
-        function showToast(msg, type) {
-            const toast = document.getElementById("saveToast");
-            toast.innerHTML = '<i class="fas fa-check-circle"></i> ' + msg;
-            toast.className = 'save-toast' + (type === 'error' ? ' error' : '');
-            toast.classList.add("show");
-            setTimeout(() => toast.classList.remove("show"), 2500);
-        }
+window.viewQuoteHistory = async function (id) {
+  let c = clients.find((c) => String(c.id) === String(id));
+  if (!c) return;
+  let allQuotes = await fetchQuotationData();
+  let normalize = (s) => (s || '').trim().toLowerCase();
+  let targetName = normalize(c.company);
+  let matching = allQuotes.filter((q) => V.owner(q) === c);
+  matching.sort((a, b) => (b.quoteDate || '').localeCompare(a.quoteDate || ''));
 
-        function getToday() { return new Date().toISOString().slice(0,10); }
-        function genId() { return Date.now().toString(36) + Math.random().toString(36).substr(2); }
-        function escapeHtml(str) { if(!str) return ''; return String(str).replace(/[&<>]/g, m => m==='&'?'&amp;':m==='<'?'&lt;':m==='>'?'&gt;':m); }
+  if (matching.length === 0) {
+    alert(
+      `${c.company} 目前没有报价记录\n\n（匹配依据是CRM的"公司"字段和报价系统的客户名称——已忽略首尾空格和大小写差异。如果确实报过价还是查不到，可能是报价单当时没有真正同步到云端，回报价系统那边刷新页面确认一下那份报价单是否还在、右上角状态是否显示"已同步云端"）`,
+    );
+    return;
+  }
+  let lines = matching.map((q) => {
+    let itemCount = (q.items || []).length;
+    return `${q.quoteDate}　${q.quoteNo}　${q.series}　${itemCount}条货品`;
+  });
+  alert(`${c.company} 的报价记录（共${matching.length}份）：\n\n${lines.join('\n')}`);
+};
 
-        // ========== 客户分类 + 老客户/样品客户跟进提醒 ==========
-        // 根据关联的下单系统客户名，统计真实订单次数：0单=潜在客户，1单=样品客户，2单及以上=老客户
-        function computeOrderStats(linkedCompany) {
-            if (!linkedCompany || !customerOrderCache) return { count: 0, lastOrderDate: null };
-            let matching = customerOrderCache.orders.filter(o => !o.deleted && o.customerCompany === linkedCompany);
-            let count = matching.length;
-            let lastOrderDate = matching.reduce((max, o) => {
-                let d = o.orderDate || '';
-                return d > max ? d : max;
-            }, '');
-            return { count, lastOrderDate: lastOrderDate || null };
-        }
+function updateSyncStatus(isOnline, msg) {
+  const el = document.getElementById('syncStatus');
+  if (isOnline) {
+    el.innerHTML = '<i class="fas fa-cloud-upload-alt cloud-icon"></i> ' + msg;
+    el.style.background = '#d9e6cf';
+  } else {
+    el.innerHTML = '<i class="fas fa-database"></i> ' + msg;
+    el.style.background = '#f0e2d4';
+  }
+}
 
-        const DEFAULT_FOLLOW_UP_CYCLE_DAYS = 90; // 默认一个季度提醒一次
+function showToast(msg, type) {
+  const toast = document.getElementById('saveToast');
+  toast.textContent = msg;
+  toast.className = 'save-toast' + (type === 'error' ? ' error' : '');
+  toast.classList.add('show');
+  setTimeout(() => toast.classList.remove('show'), 2500);
+}
 
-        function computeClassification(client) {
-            // 不管有没有手动覆盖分类标签，订单统计（次数/最近下单日）都照实计算，
-            // 这样即使手动强制了分类，跟进提醒依然能用到真实的最近下单日期
-            let stats = computeOrderStats(client.linkedCustomerCompany);
-            let autoLabel = stats.count === 0 ? '潜在客户' : (stats.count === 1 ? '样品客户' : '老客户');
-            if (client.classOverride) {
-                return { label: client.classOverride, manual: true, orderCount: stats.count, lastOrderDate: stats.lastOrderDate };
-            }
-            return { label: autoLabel, manual: false, orderCount: stats.count, lastOrderDate: stats.lastOrderDate };
-        }
+function getToday() {
+  return new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
+}
+function genId() {
+  return crypto.randomUUID();
+}
+function escapeHtml(str) {
+  return V.esc(str);
+}
 
-        // 老客户和样品客户都需要跟进提醒；没单独设置周期的，默认按一个季度算
-        function needsFollowUpReminder(client, classification, today) {
-            if (classification.label !== '老客户' && classification.label !== '样品客户') return false;
-            let cycleDays = client.followUpCycleDays ? parseInt(client.followUpCycleDays) : DEFAULT_FOLLOW_UP_CYCLE_DAYS;
-            let lastOrderDate = classification.lastOrderDate;
-            if (!lastOrderDate) return false;
-            let daysSince = Math.floor((new Date(today) - new Date(lastOrderDate)) / 86400000);
-            if (daysSince <= cycleDays) return false;
-            // 跟进过就不再提醒：最近一次跟进记录距今没超过周期，说明这个客户已经在跟了，等过了周期还没下单才重新亮
-            let followHistory = Array.isArray(client.followHistory) ? client.followHistory : [];
-            let lastFollowDate = followHistory.reduce((max, f) => (f.date && f.date > max ? f.date : max), '');
-            if (lastFollowDate) {
-                let daysSinceFollow = Math.floor((new Date(today) - new Date(lastFollowDate)) / 86400000);
-                if (daysSinceFollow <= cycleDays) return false;
-            }
-            return true;
-        }
+// ========== 客户分类 + 老客户/样品客户跟进提醒 ==========
+// 根据关联的下单系统客户名，统计真实订单次数：0单=潜在客户，1单=样品客户，2单及以上=老客户
+function computeOrderStats(linkedCompany) {
+  if (!linkedCompany || !customerOrderCache) return { count: 0, lastOrderDate: null };
+  let matching = customerOrderCache.orders.filter((o) => !o.deleted && V.owner(o) === linkedCompany);
+  let count = matching.length;
+  let lastOrderDate = matching.reduce((max, o) => {
+    let d = o.orderDate || '';
+    return d > max ? d : max;
+  }, '');
+  return { count, lastOrderDate: lastOrderDate || null };
+}
 
-        function classBadgeClass(label) {
-            if (label === '潜在客户') return 'cls-lead';
-            if (label === '样品客户') return 'cls-sample';
-            if (label === '公海') return 'cls-pool';
-            return 'cls-repeat';
-        }
+const DEFAULT_FOLLOW_UP_CYCLE_DAYS = 90; // 默认一个季度提醒一次
 
-        // ========== 公海：潜在客户跟进满10次、始终没下单，提示是否移入公海（需要手动确认，系统不会自动移）==========
-        const PUBLIC_POOL_FOLLOW_THRESHOLD = 10;
+function computeClassification(client) {
+  // 不管有没有手动覆盖分类标签，订单统计（次数/最近下单日）都照实计算，
+  // 这样即使手动强制了分类，跟进提醒依然能用到真实的最近下单日期
+  let stats = computeOrderStats(client);
+  let autoLabel = stats.count === 0 ? '潜在客户' : stats.count === 1 ? '样品客户' : '老客户';
+  if (client.classOverride) {
+    return {
+      label: client.classOverride,
+      manual: true,
+      orderCount: stats.count,
+      lastOrderDate: stats.lastOrderDate,
+    };
+  }
+  return { label: autoLabel, manual: false, orderCount: stats.count, lastOrderDate: stats.lastOrderDate };
+}
 
-        function suggestPublicPool(client, classification) {
-            if (client.inPublicPool) return false; // 已经在公海了，不用再提示
-            if (classification.label !== '潜在客户') return false; // 只针对从没转化过的潜在客户
-            let followCount = Array.isArray(client.followHistory) ? client.followHistory.length : 0;
-            return followCount >= PUBLIC_POOL_FOLLOW_THRESHOLD;
-        }
+// 老客户和样品客户都需要跟进提醒；没单独设置周期的，默认按一个季度算
+function needsFollowUpReminder(client, classification, today) {
+  if (classification.label !== '老客户' && classification.label !== '样品客户') return false;
+  let cycleDays = client.followUpCycleDays
+    ? parseInt(client.followUpCycleDays)
+    : DEFAULT_FOLLOW_UP_CYCLE_DAYS;
+  let lastOrderDate = classification.lastOrderDate;
+  if (!lastOrderDate) return false;
+  let daysSince = Math.floor((new Date(today) - new Date(lastOrderDate)) / 86400000);
+  if (daysSince <= cycleDays) return false;
+  // 跟进过就不再提醒：最近一次跟进记录距今没超过周期，说明这个客户已经在跟了，等过了周期还没下单才重新亮
+  let followHistory = Array.isArray(client.followHistory) ? client.followHistory : [];
+  let lastFollowDate = followHistory.reduce((max, f) => (f.date && f.date > max ? f.date : max), '');
+  if (lastFollowDate) {
+    let daysSinceFollow = Math.floor((new Date(today) - new Date(lastFollowDate)) / 86400000);
+    if (daysSinceFollow <= cycleDays) return false;
+  }
+  return true;
+}
 
-        // ========== 潜在客户太久没联系提醒：以"最后一次跟进记录日期"为参照，超过30天没跟进就提示 ==========
-        const LEAD_STALE_DAYS = 30;
+function classBadgeClass(label) {
+  if (label === '潜在客户') return 'cls-lead';
+  if (label === '样品客户') return 'cls-sample';
+  if (label === '公海') return 'cls-pool';
+  return 'cls-repeat';
+}
 
-        function needsLeadFollowUp(client, classification, today) {
-            if (classification.label !== '潜在客户') return false;
-            if (client.nextFollowDate) return false; // 已经排了下次跟进日期，不重复提醒
-            if (client.inPublicPool) return false; // 已经在公海的不用再提示，公海那边有自己的入口
-            let followHistory = Array.isArray(client.followHistory) ? client.followHistory : [];
-            if (followHistory.length === 0) return false; // 还没跟进过，没有参照点，不判定为"太久没联系"
-            let lastDate = followHistory.reduce((max, f) => (f.date && f.date > max ? f.date : max), '');
-            if (!lastDate) return false;
-            let daysSince = Math.floor((new Date(today) - new Date(lastDate)) / 86400000);
-            return daysSince > LEAD_STALE_DAYS;
-        }
+// ========== 公海：潜在客户跟进满10次、始终没下单，提示是否移入公海（需要手动确认，系统不会自动移）==========
+const PUBLIC_POOL_FOLLOW_THRESHOLD = 10;
 
-        window.movetoPublicPool = async function(id) {
-            let c = clients.find(c => c.id === id);
-            if (!c) return;
-            if (!confirm('确定把这个客户移入公海吗？移入后会从主列表隐藏，可以在"🌊 公海"里找回。')) return;
-            c.inPublicPool = true;
-            c.publicPoolAt = getToday();
-            saveLocal();
-            await saveToCloud();
-            await render();
-            showToast('已移入公海');
-        };
+function suggestPublicPool(client, classification) {
+  if (client.inPublicPool) return false; // 已经在公海了，不用再提示
+  if (classification.label !== '潜在客户') return false; // 只针对从没转化过的潜在客户
+  let followCount = Array.isArray(client.followHistory) ? client.followHistory.length : 0;
+  return followCount >= PUBLIC_POOL_FOLLOW_THRESHOLD;
+}
 
-        window.reactivateFromPublicPool = async function(id) {
-            let c = clients.find(c => c.id === id);
-            if (!c) return;
-            c.inPublicPool = false;
-            c.publicPoolAt = null;
-            saveLocal();
-            await saveToCloud();
-            await render();
-            renderPublicPoolList();
-            showToast('已从公海移回主列表');
-        };
+// ========== 潜在客户太久没联系提醒：以"最后一次跟进记录日期"为参照，超过30天没跟进就提示 ==========
+const LEAD_STALE_DAYS = 30;
 
-        // ========== 关联客户选择器（从下单系统客户库拉取）==========
-        async function populateLinkedCustomerSelect() {
-            let data = await fetchCustomerOrderData();
-            let sel = document.getElementById('linkedCustomerSelect');
-            let current = sel.value;
-            sel.innerHTML = '<option value="">-- 不关联 --</option>' +
-                data.customers.map(c => `<option value="${escapeHtml(c.company)}">${escapeHtml(c.shortName ? c.shortName + ' - ' : '')}${escapeHtml(c.company)}</option>`).join('');
-            sel.value = current;
-        }
+function needsLeadFollowUp(client, classification, today) {
+  if (classification.label !== '潜在客户') return false;
+  if (client.nextFollowDate) return false; // 已经排了下次跟进日期，不重复提醒
+  if (client.inPublicPool) return false; // 已经在公海的不用再提示，公海那边有自己的入口
+  let followHistory = Array.isArray(client.followHistory) ? client.followHistory : [];
+  if (followHistory.length === 0) return false; // 还没跟进过，没有参照点，不判定为"太久没联系"
+  let lastDate = followHistory.reduce((max, f) => (f.date && f.date > max ? f.date : max), '');
+  if (!lastDate) return false;
+  let daysSince = Math.floor((new Date(today) - new Date(lastDate)) / 86400000);
+  return daysSince > LEAD_STALE_DAYS;
+}
 
-        // ====== AI搜索：AI只把一句话拆成筛选条件，真正的筛选在本地用你自己的数据完成（订单数据不会发给AI）======
-        // 日期补零：CRM里手填的日期可能是 2026-9-3 这种不补零的写法，统一成 YYYY-MM-DD 再比较
-        function aiNormDate(s) {
-            let m = String(s || '').match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
-            return m ? `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}` : '';
-        }
-        // CRM的列表函数叫 render()，这里给通用AI搜索代码一个统一的入口
-        function renderList() { render(); }
+window.movetoPublicPool = async function (id) {
+  let c = clients.find((c) => String(c.id) === String(id));
+  if (!c) return;
+  if (!confirm('确定把这个客户移入公海吗？移入后会从主列表隐藏，可以在"🌊 公海"里找回。')) return;
+  if (!canChange()) return;
+  c.inPublicPool = true;
+  c.publicPoolAt = getToday();
+  saveLocal();
+  const synced = await saveToCloud();
+  await render();
+  if (synced) showToast('已移入公海');
+};
 
-        let aiFilter = null;
-        const AI_CFG = {
-            name: '外贸CRM', noun: '客户',
-            customerHint: '公司名称、联系人姓名/邮箱、国家（中英文都写，如["俄罗斯","Russia"]）；',
-            keywordHint: '行业、产品线、客户来源、跟进记录里提到的内容（产品、事件）、下一步动作等内容关键词。',
-            hay: x => { let c = x.c; let cts = normalizeContacts(c).map(p => `${p.name || ''} ${p.title || ''} ${p.email || ''} ${p.phone || ''}`).join(' '); let notes = (Array.isArray(c.followHistory) ? c.followHistory : []).map(f => f.note || '').join(' '); return `${c.company || ''} ${cts} ${c.country || ''} ${c.industry || ''} ${c.productLine || ''} ${c.source || ''} ${c.scale || ''} ${c.clientLevel || ''} ${c.intention || ''} ${c.nextAction || ''} ${notes}`; },
-            custHay: x => { let c = x.c; return `${c.company || ''} ${c.country || ''} ${normalizeContacts(c).map(p => `${p.name || ''} ${p.email || ''}`).join(' ')}`; },
-            dates: [
-                { key: 'nextFollow', label: '下次跟进日期', get: x => aiNormDate(x.c.nextFollowDate) },
-                { key: 'lastFollow', label: '最近跟进日期', get: x => { let h = Array.isArray(x.c.followHistory) ? x.c.followHistory : []; return aiNormDate(h.reduce((m, f) => (f.date && f.date > m ? f.date : m), '')); } }
-            ],
-            flags: [
-                { key: 'hot', label: '高意向', desc: '说"高意向/意向高"为true，"低意向/意向不高"为false', test: x => (x.c.intention || '').includes('高') },
-                { key: 'highLevel', label: '金牌/钻石客户', desc: '说"金牌/钻石/重点大客户"为true', test: x => /钻石|金牌/.test(x.c.clientLevel || '') },
-                { key: 'lead', label: '潜在客户', desc: '说"潜在客户/还没下过单"为true', test: x => x.cls.label === '潜在客户' },
-                { key: 'sample', label: '样品客户', desc: '说"样品客户/只下过一单"为true', test: x => x.cls.label === '样品客户' },
-                { key: 'repeat', label: '老客户', desc: '说"老客户/复购客户"为true', test: x => x.cls.label === '老客户' },
-                { key: 'overdue', label: '跟进已逾期', desc: '说"该跟进了/跟进逾期/过期没跟进"为true', test: (x, c) => { let d = aiNormDate(x.c.nextFollowDate); return !!d && d < c.today; } },
-                { key: 'dueToday', label: '今日待跟进', desc: '说"今天要跟进的"为true', test: (x, c) => aiNormDate(x.c.nextFollowDate) === c.today },
-                { key: 'remind', label: '老客户需跟进', desc: '说"老客户太久没下单/需要回访的老客户"为true', test: x => !!x.remind },
-                { key: 'stale', label: '潜在客户太久未联系', desc: '说"太久没联系的潜在客户/久未联系"为true', test: x => !!x.staleLead }
-            ],
-            items: null,
-            ctx: () => ({ today: getToday() })
-        };
+window.reactivateFromPublicPool = async function (id) {
+  let c = clients.find((c) => String(c.id) === String(id));
+  if (!c) return;
+  if (!canChange()) return;
+  c.inPublicPool = false;
+  c.publicPoolAt = null;
+  saveLocal();
+  const synced = await saveToCloud();
+  await render();
+  renderPublicPoolList();
+  if (synced) showToast('已从公海移回主列表');
+};
 
-        function aiMatch(o, f, ctx) {
-            let hay = AI_CFG.hay(o).toLowerCase();
-            if (f.customers.length) {
-                let ch = AI_CFG.custHay(o).toLowerCase();
-                if (!f.customers.some(c => ch.includes(c.toLowerCase()))) return false;
-            }
-            for (let group of f.keywords) {
-                if (!group.some(w => hay.includes(String(w).toLowerCase()))) return false;
-            }
-            for (let d of AI_CFG.dates) {
-                let r = f.dates[d.key] || {};
-                let v = d.get(o) || '';
-                if (r.from && v < r.from) return false;
-                if (r.to && v > r.to) return false;
-            }
-            for (let fl of AI_CFG.flags) {
-                let want = f.flags[fl.key];
-                if (want === true && !fl.test(o, ctx)) return false;
-                if (want === false && fl.test(o, ctx)) return false;
-            }
-            return true;
-        }
+// ========== 关联客户选择器（从下单系统客户库拉取）==========
+async function populateLinkedCustomerSelect() {
+  let data = await fetchCustomerOrderData();
+  let sel = document.getElementById('linkedCustomerSelect');
+  let current = sel.value;
+  sel.innerHTML =
+    '<option value="">-- 不关联 --</option>' +
+    data.customers
+      .map(
+        (c) =>
+          `<option value="${escapeHtml(c.company)}">${escapeHtml(c.shortName ? c.shortName + ' - ' : '')}${escapeHtml(c.company)}</option>`,
+      )
+      .join('');
+  sel.value = current;
+}
 
-        function aiPreviewHtml(o, words) {
-            if (!AI_CFG.items || !words || !words.length) return '';
-            let items = AI_CFG.items(o) || [];
-            let ws = words.map(w => String(w).toLowerCase());
-            let text = it => `${it.name || ''} ${it.size || ''}`.toLowerCase();
-            let hit = items.filter(it => ws.some(w => text(it).includes(w)));
-            let show = (hit.length ? hit : items).slice(0, 3);
-            if (!show.length) return '';
-            let rows = show.map(it => `<div>${escapeHtml([it.name, it.size].filter(Boolean).join(' · '))}${it.qty ? ' ×' + escapeHtml(it.qty) : ''}</div>`).join('');
-            let total = hit.length ? hit.length : items.length;
-            let more = total > show.length ? `<div>…等${total}条</div>` : '';
-            return `<div style="font-size:0.75rem;color:#64748b;margin-top:4px;line-height:1.5;">${rows}${more}</div>`;
-        }
+// ====== AI搜索：AI只把一句话拆成筛选条件，真正的筛选在本地用你自己的数据完成（订单数据不会发给AI）======
+// 日期补零：CRM里手填的日期可能是 2026-9-3 这种不补零的写法，统一成 YYYY-MM-DD 再比较
+function aiNormDate(s) {
+  let m = String(s || '').match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  return m ? `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}` : '';
+}
+// CRM的列表函数叫 render()，这里给通用AI搜索代码一个统一的入口
+function renderList() {
+  render();
+}
 
-        function aiDescribe(f) {
-            let parts = [];
-            if (f.customers.length) parts.push('客户/地区：' + f.customers.join(' 或 '));
-            f.keywords.forEach(g => parts.push('内容：' + g.join(' / ')));
-            AI_CFG.dates.forEach(d => { let r = f.dates[d.key] || {}; if (r.from || r.to) parts.push(`${d.label}：${r.from || '不限'} ~ ${r.to || '不限'}`); });
-            AI_CFG.flags.forEach(fl => { let v = f.flags[fl.key]; if (v === true) parts.push(fl.label); else if (v === false) parts.push('非' + fl.label); });
-            return parts.join('　｜　') || '没有识别出具体条件';
-        }
+let aiFilter = null;
+const AI_CFG = {
+  name: '外贸CRM',
+  noun: '客户',
+  customerHint: '公司名称、联系人姓名/邮箱、国家（中英文都写，如["俄罗斯","Russia"]）；',
+  keywordHint: '行业、产品线、客户来源、跟进记录里提到的内容（产品、事件）、下一步动作等内容关键词。',
+  hay: (x) => {
+    let c = x.c;
+    let cts = normalizeContacts(c)
+      .map((p) => `${p.name || ''} ${p.title || ''} ${p.email || ''} ${p.phone || ''}`)
+      .join(' ');
+    let notes = (Array.isArray(c.followHistory) ? c.followHistory : []).map((f) => f.note || '').join(' ');
+    return `${c.company || ''} ${cts} ${c.country || ''} ${c.industry || ''} ${c.productLine || ''} ${c.source || ''} ${c.scale || ''} ${c.clientLevel || ''} ${c.intention || ''} ${c.nextAction || ''} ${notes}`;
+  },
+  custHay: (x) => {
+    let c = x.c;
+    return `${c.company || ''} ${c.country || ''} ${normalizeContacts(c)
+      .map((p) => `${p.name || ''} ${p.email || ''}`)
+      .join(' ')}`;
+  },
+  dates: [
+    { key: 'nextFollow', label: '下次跟进日期', get: (x) => aiNormDate(x.c.nextFollowDate) },
+    {
+      key: 'lastFollow',
+      label: '最近跟进日期',
+      get: (x) => {
+        let h = Array.isArray(x.c.followHistory) ? x.c.followHistory : [];
+        return aiNormDate(h.reduce((m, f) => (f.date && f.date > m ? f.date : m), ''));
+      },
+    },
+  ],
+  flags: [
+    {
+      key: 'hot',
+      label: '高意向',
+      desc: '说"高意向/意向高"为true，"低意向/意向不高"为false',
+      test: (x) => (x.c.intention || '').includes('高'),
+    },
+    {
+      key: 'highLevel',
+      label: '金牌/钻石客户',
+      desc: '说"金牌/钻石/重点大客户"为true',
+      test: (x) => /钻石|金牌/.test(x.c.clientLevel || ''),
+    },
+    {
+      key: 'lead',
+      label: '潜在客户',
+      desc: '说"潜在客户/还没下过单"为true',
+      test: (x) => x.cls.label === '潜在客户',
+    },
+    {
+      key: 'sample',
+      label: '样品客户',
+      desc: '说"样品客户/只下过一单"为true',
+      test: (x) => x.cls.label === '样品客户',
+    },
+    {
+      key: 'repeat',
+      label: '老客户',
+      desc: '说"老客户/复购客户"为true',
+      test: (x) => x.cls.label === '老客户',
+    },
+    {
+      key: 'overdue',
+      label: '跟进已逾期',
+      desc: '说"该跟进了/跟进逾期/过期没跟进"为true',
+      test: (x, c) => {
+        let d = aiNormDate(x.c.nextFollowDate);
+        return !!d && d < c.today;
+      },
+    },
+    {
+      key: 'dueToday',
+      label: '今日待跟进',
+      desc: '说"今天要跟进的"为true',
+      test: (x, c) => aiNormDate(x.c.nextFollowDate) === c.today,
+    },
+    {
+      key: 'remind',
+      label: '老客户需跟进',
+      desc: '说"老客户太久没下单/需要回访的老客户"为true',
+      test: (x) => !!x.remind,
+    },
+    {
+      key: 'stale',
+      label: '潜在客户太久未联系',
+      desc: '说"太久没联系的潜在客户/久未联系"为true',
+      test: (x) => !!x.staleLead,
+    },
+  ],
+  items: null,
+  ctx: () => ({ today: getToday() }),
+};
 
-        function aiShowBar(f) {
-            let bar = document.getElementById('aiFilterBar');
-            if (!bar) return;
-            if (!f) { bar.style.display = 'none'; bar.innerHTML = ''; return; }
-            bar.style.display = 'flex';
-            bar.innerHTML = `<span>🤖 AI理解为：<b>${escapeHtml(aiDescribe(f))}</b></span><span style="color:#64748b;">理解不对？改一改描述再搜一次</span><button class="btn btn-outline btn-sm" onclick="aiClear()">✕ 清除</button>`;
-        }
+function aiMatch(o, f, ctx) {
+  let hay = AI_CFG.hay(o).toLowerCase();
+  if (f.customers.length) {
+    let ch = AI_CFG.custHay(o).toLowerCase();
+    if (!f.customers.some((c) => ch.includes(c.toLowerCase()))) return false;
+  }
+  for (let group of f.keywords) {
+    if (!group.some((w) => hay.includes(String(w).toLowerCase()))) return false;
+  }
+  for (let d of AI_CFG.dates) {
+    let r = f.dates[d.key] || {};
+    let v = d.get(o) || '';
+    if (r.from && v < r.from) return false;
+    if (r.to && v > r.to) return false;
+  }
+  for (let fl of AI_CFG.flags) {
+    let want = f.flags[fl.key];
+    if (want === true && !fl.test(o, ctx)) return false;
+    if (want === false && fl.test(o, ctx)) return false;
+  }
+  return true;
+}
 
-        function aiClear() { aiFilter = null; aiShowBar(null); renderList(); }
+function aiPreviewHtml(o, words) {
+  if (!AI_CFG.items || !words || !words.length) return '';
+  let items = AI_CFG.items(o) || [];
+  let ws = words.map((w) => String(w).toLowerCase());
+  let text = (it) => `${it.name || ''} ${it.size || ''}`.toLowerCase();
+  let hit = items.filter((it) => ws.some((w) => text(it).includes(w)));
+  let show = (hit.length ? hit : items).slice(0, 3);
+  if (!show.length) return '';
+  let rows = show
+    .map(
+      (it) =>
+        `<div>${escapeHtml([it.name, it.size].filter(Boolean).join(' · '))}${it.qty ? ' ×' + escapeHtml(it.qty) : ''}</div>`,
+    )
+    .join('');
+  let total = hit.length ? hit.length : items.length;
+  let more = total > show.length ? `<div>…等${total}条</div>` : '';
+  return `<div style="font-size:0.75rem;color:#64748b;margin-top:4px;line-height:1.5;">${rows}${more}</div>`;
+}
 
-        function onSearchInput() {
-            // 继续打字就回到普通关键词搜索
-            if (aiFilter) { aiFilter = null; aiShowBar(null); }
-            renderList();
-        }
+function aiDescribe(f) {
+  let parts = [];
+  if (f.customers.length) parts.push('客户/地区：' + f.customers.join(' 或 '));
+  f.keywords.forEach((g) => parts.push('内容：' + g.join(' / ')));
+  AI_CFG.dates.forEach((d) => {
+    let r = f.dates[d.key] || {};
+    if (r.from || r.to) parts.push(`${d.label}：${r.from || '不限'} ~ ${r.to || '不限'}`);
+  });
+  AI_CFG.flags.forEach((fl) => {
+    let v = f.flags[fl.key];
+    if (v === true) parts.push(fl.label);
+    else if (v === false) parts.push('非' + fl.label);
+  });
+  return parts.join('　｜　') || '没有识别出具体条件';
+}
 
-        async function runAiSearch() {
-            let q = (document.getElementById('searchInput').value || '').trim();
-            if (!q) { showToast('先在搜索框里写一句话描述要找的内容', 'error'); return; }
-            let btn = document.getElementById('aiSearchBtn');
-            btn.disabled = true; btn.innerText = '🤖 搜索中...';
-            try {
-                let dateRules = AI_CFG.dates.map(d => `${d.key}From/${d.key}To：${d.label}范围，格式YYYY-MM-DD`).join('；');
-                let flagRules = AI_CFG.flags.map(fl => `${fl.key}：${fl.desc}`).join('\n  ');
-                let jsonShape = `{"customers":[],"keywords":[[]],${AI_CFG.dates.map(d => `"${d.key}From":"","${d.key}To":""`).join(',')}${AI_CFG.dates.length ? ',' : ''}"flags":{${AI_CFG.flags.map(fl => `"${fl.key}":null`).join(',')}}}`;
-                let systemPrompt = `你是外贸公司「${AI_CFG.name}」的搜索助手。今天是 ${getToday()}。
+function aiShowBar(f) {
+  let bar = document.getElementById('aiFilterBar');
+  if (!bar) return;
+  if (!f) {
+    bar.style.display = 'none';
+    bar.innerHTML = '';
+    return;
+  }
+  bar.style.display = 'flex';
+  bar.innerHTML = `<span>🤖 AI理解为：<b>${escapeHtml(aiDescribe(f))}</b></span><span style="color:#64748b;">理解不对？改一改描述再搜一次</span><button class="btn btn-outline btn-sm" onclick="aiClear()">✕ 清除</button>`;
+}
+
+function aiClear() {
+  aiFilter = null;
+  aiShowBar(null);
+  renderList();
+}
+
+function onSearchInput() {
+  // 继续打字就回到普通关键词搜索
+  if (aiFilter) {
+    aiFilter = null;
+    aiShowBar(null);
+  }
+  renderList();
+}
+
+async function runAiSearch() {
+  if (!confirm('AI 搜索会将搜索词发给已配置的模型。确认继续？普通搜索和导入在本地解析。')) return;
+  let q = (document.getElementById('searchInput').value || '').trim();
+  if (!q) {
+    showToast('先在搜索框里写一句话描述要找的内容', 'error');
+    return;
+  }
+  let btn = document.getElementById('aiSearchBtn');
+  btn.disabled = true;
+  btn.innerText = '🤖 搜索中...';
+  try {
+    let dateRules = AI_CFG.dates
+      .map((d) => `${d.key}From/${d.key}To：${d.label}范围，格式YYYY-MM-DD`)
+      .join('；');
+    let flagRules = AI_CFG.flags.map((fl) => `${fl.key}：${fl.desc}`).join('\n  ');
+    let jsonShape = `{"customers":[],"keywords":[[]],${AI_CFG.dates.map((d) => `"${d.key}From":"","${d.key}To":""`).join(',')}${AI_CFG.dates.length ? ',' : ''}"flags":{${AI_CFG.flags.map((fl) => `"${fl.key}":null`).join(',')}}}`;
+    let systemPrompt = `你是外贸公司「${AI_CFG.name}」的搜索助手。今天是 ${getToday()}。
 用户会用一句话描述想找的${AI_CFG.noun}。请把它拆成筛选条件，只返回JSON，不要任何多余文字或markdown：
 ${jsonShape}
 规则：
@@ -777,373 +1030,474 @@ ${jsonShape}
 - flags：只有用户明确提到才填true/false，没提一律null。
   ${flagRules}
 - 不要编造用户没说的条件。`;
-                let res = await fetch(`${WORKER_URL}/ai/parse-rfq`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'X-Access-Token': ACCESS_TOKEN },
-                    body: JSON.stringify({ systemPrompt, userMessage: q })
-                });
-                let data = await res.json();
-                if (!res.ok) throw new Error(data.error || 'AI服务出错');
-                let raw = String(data.text || '').trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim();
-                let parsed = JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1));
-                let strs = a => (Array.isArray(a) ? a : []).map(x => String(x).trim()).filter(Boolean);
-                let isDate = v => /^\d{4}-\d{2}-\d{2}$/.test(v || '');
-                let f = {
-                    customers: strs(parsed.customers),
-                    keywords: (Array.isArray(parsed.keywords) ? parsed.keywords : []).map(g => strs(Array.isArray(g) ? g : [g])).filter(g => g.length),
-                    dates: {}, flags: {}
-                };
-                AI_CFG.dates.forEach(d => { f.dates[d.key] = { from: isDate(parsed[d.key + 'From']) ? parsed[d.key + 'From'] : '', to: isDate(parsed[d.key + 'To']) ? parsed[d.key + 'To'] : '' }; });
-                let pf = parsed.flags || {};
-                AI_CFG.flags.forEach(fl => { f.flags[fl.key] = pf[fl.key] === true ? true : (pf[fl.key] === false ? false : null); });
-                let empty = !f.customers.length && !f.keywords.length
-                    && AI_CFG.dates.every(d => !f.dates[d.key].from && !f.dates[d.key].to)
-                    && AI_CFG.flags.every(fl => f.flags[fl.key] === null);
-                if (empty) throw new Error('没有从这句话里识别出筛选条件');
-                aiFilter = f;
-                aiShowBar(f);
-                renderList();
-            } catch (e) {
-                // AI不可用时退回普通关键词搜索，不会搜不出东西
-                aiFilter = null; aiShowBar(null); renderList();
-                showToast('AI搜索没成功（' + e.message + '），已改用普通关键词搜索', 'error');
-            } finally {
-                btn.disabled = false; btn.innerText = '🤖 AI搜索';
-            }
-        }
+    let res = await fetch(`${WORKER_URL}/ai/parse-rfq`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CRM-Password': encodeURIComponent(currentPwd) },
+      body: JSON.stringify({ systemPrompt, userMessage: q }),
+    });
+    let data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'AI服务出错');
+    let raw = String(data.text || '')
+      .trim()
+      .replace(/^```(?:json)?/i, '')
+      .replace(/```$/, '')
+      .trim();
+    let parsed = JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1));
+    let strs = (a) => (Array.isArray(a) ? a : []).map((x) => String(x).trim()).filter(Boolean);
+    let isDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v || '');
+    let f = {
+      customers: strs(parsed.customers),
+      keywords: (Array.isArray(parsed.keywords) ? parsed.keywords : [])
+        .map((g) => strs(Array.isArray(g) ? g : [g]))
+        .filter((g) => g.length),
+      dates: {},
+      flags: {},
+    };
+    AI_CFG.dates.forEach((d) => {
+      f.dates[d.key] = {
+        from: isDate(parsed[d.key + 'From']) ? parsed[d.key + 'From'] : '',
+        to: isDate(parsed[d.key + 'To']) ? parsed[d.key + 'To'] : '',
+      };
+    });
+    let pf = parsed.flags || {};
+    AI_CFG.flags.forEach((fl) => {
+      f.flags[fl.key] = pf[fl.key] === true ? true : pf[fl.key] === false ? false : null;
+    });
+    let empty =
+      !f.customers.length &&
+      !f.keywords.length &&
+      AI_CFG.dates.every((d) => !f.dates[d.key].from && !f.dates[d.key].to) &&
+      AI_CFG.flags.every((fl) => f.flags[fl.key] === null);
+    if (empty) throw new Error('没有从这句话里识别出筛选条件');
+    aiFilter = f;
+    aiShowBar(f);
+    renderList();
+  } catch (e) {
+    // AI不可用时退回普通关键词搜索，不会搜不出东西
+    aiFilter = null;
+    aiShowBar(null);
+    renderList();
+    showToast('AI搜索没成功（' + e.message + '），已改用普通关键词搜索', 'error');
+  } finally {
+    btn.disabled = false;
+    btn.innerText = '🤖 AI搜索';
+  }
+}
 
-        // ========== 渲染列表 ==========
-        async function render() {
-            await fetchCustomerOrderData(); // 确保有数据用于分类计算（有缓存的话很快）
-            let filtered = clients.filter(c => !c.deleted && !c.inPublicPool); // 公海客户默认从主列表隐藏
-            if (searchKeyword && !aiFilter) {
-                // 多个关键词用空格分开，需全部命中；范围含公司、联系人、行业、产品线、国家、下一步动作、跟进记录
-                let words = searchKeyword.toLowerCase().split(/\s+/).filter(Boolean);
-                filtered = filtered.filter(c => {
-                    let hay = AI_CFG.hay({ c }).toLowerCase();
-                    return words.every(w => hay.includes(w));
-                });
-            }
-            let today = getToday();
+// ========== 渲染列表 ==========
+async function render() {
+  V.indexClients();
+  await fetchCustomerOrderData(); // 确保有数据用于分类计算（有缓存的话很快）
+  let filtered = clients.filter((c) => !c.deleted && !c.inPublicPool); // 公海客户默认从主列表隐藏
+  if (searchKeyword && !aiFilter) {
+    // 多个关键词用空格分开，需全部命中；范围含公司、联系人、行业、产品线、国家、下一步动作、跟进记录
+    filtered = filtered.filter((c) => V.match(c, searchKeyword));
+  }
+  let today = getToday();
 
-            // 先计算好每个客户的分类和提醒状态，用于筛选和统计
-            let enriched = filtered.map(c => {
-                let cls = computeClassification(c);
-                let remind = needsFollowUpReminder(c, cls, today);
-                let poolSuggest = suggestPublicPool(c, cls);
-                let staleLead = needsLeadFollowUp(c, cls, today);
-                return { c, cls, remind, poolSuggest, staleLead };
-            });
+  // 先计算好每个客户的分类和提醒状态，用于筛选和统计
+  let enriched = filtered.map((c) => {
+    let cls = computeClassification(c);
+    let muted = c.status === '停止联系' || c.pauseUntil > today;
+    let remind = !muted && needsFollowUpReminder(c, cls, today);
+    let poolSuggest = suggestPublicPool(c, cls);
+    let staleLead = !muted && needsLeadFollowUp(c, cls, today);
+    return { c, cls, remind, poolSuggest, staleLead };
+  });
 
-            if (classFilterValue) {
-                enriched = enriched.filter(x => x.cls.label === classFilterValue);
-            }
+  if (classFilterValue) {
+    enriched = enriched.filter((x) => x.cls.label === classFilterValue);
+  }
 
-            // 特殊筛选（点"高意向"/"今日待跟进"/"老客户需跟进"/"潜在客户太久未联系"卡片触发）只影响下面表格实际显示的行，
-            // 不影响上面统计数字本身——这样点了筛选之后，数字不会跟着变得让人confused
-            let displayList = enriched;
-            if (specialFilterValue === 'hotLeads') {
-                displayList = enriched.filter(x => x.c.intention.includes('高'));
-            } else if (specialFilterValue === 'dueToday') {
-                displayList = enriched.filter(x => x.c.nextFollowDate === today);
-            } else if (specialFilterValue === 'lapsedReturning') {
-                displayList = enriched.filter(x => x.remind);
-            } else if (specialFilterValue === 'staleLead') {
-                displayList = enriched.filter(x => x.staleLead);
-            }
+  // 特殊筛选（点"高意向"/"今日待跟进"/"老客户需跟进"/"潜在客户太久未联系"卡片触发）只影响下面表格实际显示的行，
+  // 不影响上面统计数字本身——这样点了筛选之后，数字不会跟着变得让人confused
+  let displayList = enriched;
+  if (specialFilterValue === 'hotLeads') {
+    displayList = enriched.filter((x) => (x.c.intention || '').includes('高'));
+  } else if (specialFilterValue === 'dueToday') {
+    displayList = enriched.filter(
+      (x) => x.c.status !== '停止联系' && !(x.c.pauseUntil > today) && x.c.nextFollowDate === today,
+    );
+  } else if (specialFilterValue === 'lapsedReturning') {
+    displayList = enriched.filter((x) => x.remind);
+  } else if (specialFilterValue === 'staleLead') {
+    displayList = enriched.filter((x) => x.staleLead);
+  }
 
-            // AI搜索：只影响下面表格显示的行，不影响上面的统计数字
-            if (aiFilter) {
-                let aiCtx = AI_CFG.ctx();
-                displayList = displayList.filter(x => aiMatch(x, aiFilter, aiCtx));
-            }
+  // AI搜索：只影响下面表格显示的行，不影响上面的统计数字
+  if (aiFilter) {
+    let aiCtx = AI_CFG.ctx();
+    displayList = displayList.filter((x) => aiMatch(x, aiFilter, aiCtx));
+  }
 
-            // 按意向→客户等级排序：高意向优先，同意向内再按钻石>金牌>银牌>基础排
-            const INTENTION_RANK = { '高意向🔥': 0, '中意向⭐': 1, '低意向🍃': 2 };
-            const LEVEL_RANK = { '钻石⭐': 0, '金牌🥇': 1, '银牌🥈': 2, '基础⚪': 3 };
-            displayList = displayList.slice().sort((a, b) => {
-                let ia = INTENTION_RANK[a.c.intention] ?? 99;
-                let ib = INTENTION_RANK[b.c.intention] ?? 99;
-                if (ia !== ib) return ia - ib;
-                let la = LEVEL_RANK[a.c.clientLevel] ?? 99;
-                let lb = LEVEL_RANK[b.c.clientLevel] ?? 99;
-                return la - lb;
-            });
+  // 按意向→客户等级排序：高意向优先，同意向内再按钻石>金牌>银牌>基础排
+  const INTENTION_RANK = { '高意向🔥': 0, '中意向⭐': 1, '低意向🍃': 2 };
+  const LEVEL_RANK = { '钻石⭐': 0, '金牌🥇': 1, '银牌🥈': 2, '基础⚪': 3 };
+  displayList = displayList.slice().sort((a, b) => {
+    let ia = INTENTION_RANK[a.c.intention] ?? 99;
+    let ib = INTENTION_RANK[b.c.intention] ?? 99;
+    if (ia !== ib) return ia - ib;
+    let la = LEVEL_RANK[a.c.clientLevel] ?? 99;
+    let lb = LEVEL_RANK[b.c.clientLevel] ?? 99;
+    return la - lb;
+  });
 
-            let html = "";
-            displayList.forEach(({c, cls, remind, poolSuggest, staleLead}) => {
-                let intentClass = c.intention.includes("高") ? "intent-high" : "intent-mid";
-                let levelClass = c.clientLevel.includes("金") ? "level-gold" : "";
-                let clsBadge = `<span class="badge ${classBadgeClass(cls.label)} ${cls.manual ? 'cls-manual' : ''}">${cls.label}${cls.manual ? ' (手动)' : ''}</span>`;
-                let remindBadge = remind ? `<span class="badge remind-badge">⚠️ 需跟进</span>` : '';
-                let staleBadge = staleLead ? `<span class="stale-lead-badge">⏰ 太久没联系</span>` : '';
-                let poolBadge = poolSuggest ? `<span class="pool-badge" onclick="movetoPublicPool('${c.id}')" title="点击移入公海">🌊 建议移入公海</span>` : '';
-                let followHistory = Array.isArray(c.followHistory) ? c.followHistory : [];
-                let lastFollow = followHistory.length ? followHistory[followHistory.length - 1] : null;
-                let contacts = normalizeContacts(c);
-                let primaryContact = contacts.length ? contacts[0] : { name: '（未填联系人）' };
-                let moreContactsNote = contacts.length > 1 ? `<br><small style="color:#54738f;">+${contacts.length - 1} 位其他联系人</small>` : '';
-                html += `<tr>
+  let html = '';
+  displayList.forEach(({ c, cls, remind, poolSuggest, staleLead }) => {
+    let intentClass = (c.intention || '').includes('高') ? 'intent-high' : 'intent-mid';
+    let levelClass = (c.clientLevel || '').includes('金') ? 'level-gold' : '';
+    let clsBadge = `<span class="badge ${classBadgeClass(cls.label)} ${cls.manual ? 'cls-manual' : ''}">${escapeHtml(cls.label)}${cls.manual ? ' (手动)' : ''}</span>`;
+    let remindBadge = remind ? `<span class="badge remind-badge">⚠️ 需跟进</span>` : '';
+    let staleBadge = staleLead ? `<span class="stale-lead-badge">⏰ 太久没联系</span>` : '';
+    let poolBadge = poolSuggest
+      ? `<span class="pool-badge" onclick="movetoPublicPool('${c.id}')" title="点击移入公海">🌊 建议移入公海</span>`
+      : '';
+    let followHistory = Array.isArray(c.followHistory) ? c.followHistory : [];
+    let lastFollow = followHistory.length ? followHistory[followHistory.length - 1] : null;
+    let contacts = normalizeContacts(c);
+    let primaryContact = contacts.length ? contacts[0] : { name: '（未填联系人）' };
+    let moreContactsNote =
+      contacts.length > 1
+        ? `<br><small style="color:#54738f;">+${contacts.length - 1} 位其他联系人</small>`
+        : '';
+    html += `<tr>
                     <td class="checkbox-col"><input type="checkbox" class="client-checkbox" value="${c.id}"></td>
-                    <td><strong>${escapeHtml(primaryContact.name)}</strong>${moreContactsNote}<br><small>${escapeHtml(c.company) || '—'} | ${escapeHtml(c.country)}</small></td>
+                    <td><button class="vgo" data-id="${V.esc(c.id)}" onclick="V.open(this.dataset.id)">360°</button> <strong>${escapeHtml(primaryContact.name)}</strong>${moreContactsNote}<br><small>${escapeHtml(c.company) || '—'} | ${escapeHtml(c.country)}</small></td>
                     <td>${clsBadge}${remindBadge ? '<br>' + remindBadge : ''}${staleBadge ? '<br>' + staleBadge : ''}${poolBadge ? '<br>' + poolBadge : ''}</td>
                     <td>${escapeHtml(c.industry) || '—'}<br><small>${escapeHtml(c.productLine) || ''}</small></td>
                     <td><span class="badge ${levelClass}">${escapeHtml(c.clientLevel)}</span> <span class="badge ${intentClass}">${escapeHtml(c.intention)}</span></td>
                     <td><span class="badge source-badge">${escapeHtml(c.source) || '展会'}</span></td>
-                    <td>${lastFollow ? formatDate(lastFollow.date) : '—'}<br><small>${lastFollow ? escapeHtml((lastFollow.note||'').substring(0,20)) : ''}</small></td>
-                    <td>${c.nextFollowDate || '—'}${c.nextFollowDate === today ? ' 🔔' : (c.nextFollowDate && c.nextFollowDate < today ? ' ⚠️' : '')}</td>
+                    <td>${lastFollow ? formatDate(lastFollow.date) : '—'}<br><small>${lastFollow ? escapeHtml((lastFollow.note || '').substring(0, 20)) : ''}</small></td>
+                    <td>${escapeHtml(c.nextFollowDate) || '—'}${c.status !== '停止联系' && !(c.pauseUntil > today) && c.nextFollowDate === today ? ' 🔔' : c.nextFollowDate && c.nextFollowDate < today ? ' ⚠️' : ''}</td>
                     <td class="action-icons"><i class="fas fa-eye" onclick="viewClient('${c.id}')" title="查看客户信息"></i><i class="fas fa-edit" onclick="editClient('${c.id}')"></i><i class="fas fa-clock" onclick="quickFollow('${c.id}')"></i><i class="fas fa-file-invoice-dollar" onclick="viewQuoteHistory('${c.id}')" title="查看报价记录"></i><i class="fas fa-trash-alt" onclick="deleteClient('${c.id}')"></i></td>
                 </tr>`;
-            });
-            let emptyMsg = specialFilterValue ? '没有符合当前筛选条件的客户' : '暂无客户';
-            document.getElementById("tableBody").innerHTML = html || `<tr><td colspan="9" style="text-align:center;">${emptyMsg}</td></tr>`;
-            document.getElementById("totalClients").innerText = filtered.length;
-            document.getElementById("hotLeads").innerText = filtered.filter(c => c.intention.includes("高")).length;
-            document.getElementById("dueTodayCount").innerText = filtered.filter(c => c.nextFollowDate === today).length;
-            document.getElementById("lapsedCount").innerText = enriched.filter(x => x.remind).length;
-            document.getElementById("staleLeadCount").innerText = enriched.filter(x => x.staleLead).length;
-            updateSpecialFilterBanner(displayList.length);
-        }
+  });
+  let emptyMsg = specialFilterValue ? '没有符合当前筛选条件的客户' : '暂无客户';
+  document.getElementById('tableBody').innerHTML =
+    html || `<tr><td colspan="9" style="text-align:center;">${emptyMsg}</td></tr>`;
+  document.getElementById('totalClients').innerText = filtered.length;
+  document.getElementById('hotLeads').innerText = filtered.filter((c) =>
+    (c.intention || '').includes('高'),
+  ).length;
+  document.getElementById('dueTodayCount').innerText = filtered.filter(
+    (c) => c.status !== '停止联系' && !(c.pauseUntil > today) && c.nextFollowDate === today,
+  ).length;
+  document.getElementById('lapsedCount').innerText = enriched.filter((x) => x.remind).length;
+  document.getElementById('staleLeadCount').innerText = enriched.filter((x) => x.staleLead).length;
+  updateSpecialFilterBanner(displayList.length);
+}
 
-        // 点统计卡片切换筛选：再点一次同一个会取消筛选，点另一个会切换筛选条件
-        function toggleSpecialFilter(type) {
-            specialFilterValue = (specialFilterValue === type) ? '' : type;
-            render();
-        }
-        function clearSpecialFilter() {
-            specialFilterValue = '';
-            render();
-        }
-        function updateSpecialFilterBanner(count) {
-            let banner = document.getElementById('specialFilterBanner');
-            let text = document.getElementById('specialFilterText');
-            document.getElementById('hotLeadsStat').style.outline = specialFilterValue === 'hotLeads' ? '2px solid #ac3f3f' : 'none';
-            document.getElementById('dueTodayStat').style.outline = specialFilterValue === 'dueToday' ? '2px solid #0e4b6e' : 'none';
-            document.getElementById('lapsedStat').style.outline = specialFilterValue === 'lapsedReturning' ? '2px solid #ac3f3f' : 'none';
-            document.getElementById('staleLeadStat').style.outline = specialFilterValue === 'staleLead' ? '2px solid #1f5fa8' : 'none';
-            if (!specialFilterValue) {
-                banner.style.display = 'none';
-                return;
-            }
-            let labelMap = { hotLeads: '高意向', dueToday: '今日待跟进', lapsedReturning: '老客户需跟进', staleLead: '潜在客户太久未联系' };
-            text.innerText = `正在筛选：${labelMap[specialFilterValue]}（共 ${count} 个客户）`;
-            banner.style.display = 'block';
-        }
+// 点统计卡片切换筛选：再点一次同一个会取消筛选，点另一个会切换筛选条件
+function toggleSpecialFilter(type) {
+  specialFilterValue = specialFilterValue === type ? '' : type;
+  render();
+}
+function clearSpecialFilter() {
+  specialFilterValue = '';
+  render();
+}
+function updateSpecialFilterBanner(count) {
+  let banner = document.getElementById('specialFilterBanner');
+  let text = document.getElementById('specialFilterText');
+  document.getElementById('hotLeadsStat').style.outline =
+    specialFilterValue === 'hotLeads' ? '2px solid #ac3f3f' : 'none';
+  document.getElementById('dueTodayStat').style.outline =
+    specialFilterValue === 'dueToday' ? '2px solid #0e4b6e' : 'none';
+  document.getElementById('lapsedStat').style.outline =
+    specialFilterValue === 'lapsedReturning' ? '2px solid #ac3f3f' : 'none';
+  document.getElementById('staleLeadStat').style.outline =
+    specialFilterValue === 'staleLead' ? '2px solid #1f5fa8' : 'none';
+  if (!specialFilterValue) {
+    banner.style.display = 'none';
+    return;
+  }
+  let labelMap = {
+    hotLeads: '高意向',
+    dueToday: '今日待跟进',
+    lapsedReturning: '老客户需跟进',
+    staleLead: '潜在客户太久未联系',
+  };
+  text.innerText = `正在筛选：${labelMap[specialFilterValue]}（共 ${count} 个客户）`;
+  banner.style.display = 'block';
+}
 
-        function formatDate(d) { return d ? new Date(d).toLocaleDateString('zh-CN') : '—'; }
+function formatDate(d) {
+  return d ? new Date(d).toLocaleDateString('zh-CN', { timeZone: 'Asia/Shanghai' }) : '—';
+}
 
-        // ========== 联系人（一家公司支持多个联系人）==========
-        function addContactRow(contact) {
-            contact = contact || { name: '', title: '', email: '', phone: '' };
-            let tbody = document.getElementById('contactsTableBody');
-            let tr = document.createElement('tr');
-            tr.innerHTML = `
+// ========== 联系人（一家公司支持多个联系人）==========
+function addContactRow(contact) {
+  contact = contact || { name: '', title: '', email: '', phone: '' };
+  let tbody = document.getElementById('contactsTableBody');
+  let tr = document.createElement('tr');
+  tr.innerHTML = `
                 <td style="padding:4px;"><input type="text" class="contact-name" value="${escapeHtml(contact.name)}" style="width:100%;padding:6px 8px;border:1px solid #c4d6e8;border-radius:8px;font-size:0.85rem;"></td>
                 <td style="padding:4px;"><input type="text" class="contact-title" value="${escapeHtml(contact.title)}" style="width:100%;padding:6px 8px;border:1px solid #c4d6e8;border-radius:8px;font-size:0.85rem;"></td>
                 <td style="padding:4px;"><input type="email" class="contact-email" value="${escapeHtml(contact.email)}" style="width:100%;padding:6px 8px;border:1px solid #c4d6e8;border-radius:8px;font-size:0.85rem;"></td>
                 <td style="padding:4px;"><input type="text" class="contact-phone" value="${escapeHtml(contact.phone)}" style="width:100%;padding:6px 8px;border:1px solid #c4d6e8;border-radius:8px;font-size:0.85rem;"></td>
                 <td style="padding:4px;text-align:center;"><i class="fas fa-times-circle" style="color:#ac3f3f;cursor:pointer;" onclick="this.closest('tr').remove()"></i></td>
             `;
-            tbody.appendChild(tr);
-        }
-        function getContactsFromForm() {
-            let rows = document.querySelectorAll('#contactsTableBody tr');
-            let contacts = [];
-            rows.forEach(r => {
-                let name = r.querySelector('.contact-name').value.trim();
-                let title = r.querySelector('.contact-title').value.trim();
-                let email = r.querySelector('.contact-email').value.trim();
-                let phone = r.querySelector('.contact-phone').value.trim();
-                if (name || email || phone) contacts.push({ name, title, email, phone });
-            });
-            return contacts;
-        }
-        // 兼容旧数据：老记录只有单独的 name/email/phone 字段，没有 contacts 数组时，自动转换一次
-        function normalizeContacts(c) {
-            if (Array.isArray(c.contacts) && c.contacts.length) return c.contacts;
-            if (c.name || c.email || c.phone) {
-                return [{ name: c.name || '', title: '', email: c.email || '', phone: c.phone || '' }];
-            }
-            return [];
-        }
+  tbody.appendChild(tr);
+}
+function getContactsFromForm() {
+  let rows = document.querySelectorAll('#contactsTableBody tr');
+  let contacts = [];
+  rows.forEach((r) => {
+    let name = r.querySelector('.contact-name').value.trim();
+    let title = r.querySelector('.contact-title').value.trim();
+    let email = r.querySelector('.contact-email').value.trim();
+    let phone = r.querySelector('.contact-phone').value.trim();
+    if (name || email || phone) contacts.push({ name, title, email, phone });
+  });
+  return contacts;
+}
+// 兼容旧数据：老记录只有单独的 name/email/phone 字段，没有 contacts 数组时，自动转换一次
+function normalizeContacts(c) {
+  if (Array.isArray(c.contacts) && c.contacts.length) return c.contacts;
+  if (c.name || c.email || c.phone) {
+    return [{ name: c.name || '', title: '', email: c.email || '', phone: c.phone || '' }];
+  }
+  return [];
+}
 
-        // ========== 年度新客户统计：只统计"CRM已建档 + 关联了下单系统客户 + 确实有订单"的客户，
-        //           按其首笔订单年份（即潜在客户→样品客户的转化时间点）分组计数。
-        //           不在CRM建档、或没关联下单系统客户的，不计入——哪怕订单系统里有他们的订单。==========
-        function computeNewCustomersByYear(crmClients, orders) {
-            let yearCounts = {};
-            crmClients.filter(c => !c.deleted && c.linkedCustomerCompany).forEach(c => {
-                let matching = orders.filter(o => !o.deleted && o.customerCompany === c.linkedCustomerCompany);
-                if (matching.length === 0) return; // 还没有订单，仍是潜在客户，不计入
-                let firstOrderDate = matching.reduce((min, o) => {
-                    let d = o.orderDate || '';
-                    return (!min || (d && d < min)) ? d : min;
-                }, '');
-                let year = (firstOrderDate || '').slice(0, 4);
-                if (!year) return;
-                yearCounts[year] = (yearCounts[year] || 0) + 1;
-            });
-            return yearCounts;
-        }
+// ========== 年度新客户统计：只统计"CRM已建档 + 关联了下单系统客户 + 确实有订单"的客户，
+//           按其首笔订单年份（即潜在客户→样品客户的转化时间点）分组计数。
+//           不在CRM建档、或没关联下单系统客户的，不计入——哪怕订单系统里有他们的订单。==========
+function computeNewCustomersByYear(crmClients, orders) {
+  let yearCounts = {};
+  crmClients
+    .filter((c) => !c.deleted)
+    .forEach((c) => {
+      let matching = orders.filter((o) => !o.deleted && V.owner(o) === c);
+      if (matching.length === 0) return; // 还没有订单，仍是潜在客户，不计入
+      let firstOrderDate = matching.reduce((min, o) => {
+        let d = o.orderDate || '';
+        return !min || (d && d < min) ? d : min;
+      }, '');
+      let year = (firstOrderDate || '').slice(0, 4);
+      if (!year) return;
+      yearCounts[year] = (yearCounts[year] || 0) + 1;
+    });
+  return yearCounts;
+}
 
-        async function openYearStatsModal() {
-            let data = await fetchCustomerOrderData();
-            let yearCounts = computeNewCustomersByYear(clients, data.orders);
-            let years = Object.keys(yearCounts).sort().reverse();
-            let box = document.getElementById('yearStatsBody');
-            if (years.length === 0) {
-                box.innerHTML = '<div style="color:#94a3b8;">暂无数据——需要CRM客户"关联下单系统客户"，且该客户在下单系统里确实有订单，才会被统计</div>';
-            } else {
-                box.innerHTML = years.map(y => `
+async function openYearStatsModal() {
+  let data = await fetchCustomerOrderData();
+  let yearCounts = computeNewCustomersByYear(clients, data.orders);
+  let years = Object.keys(yearCounts).sort().reverse();
+  let box = document.getElementById('yearStatsBody');
+  if (years.length === 0) {
+    box.innerHTML =
+      '<div style="color:#94a3b8;">暂无数据——需要CRM客户"关联下单系统客户"，且该客户在下单系统里确实有订单，才会被统计</div>';
+  } else {
+    box.innerHTML = years
+      .map(
+        (y) => `
                     <div style="display:flex; justify-content:space-between; padding:10px 4px; border-bottom:1px solid #eef4f9;">
                         <span>${y} 年</span>
                         <span style="font-weight:700; color:#0e4b6e;">${yearCounts[y]} 个新客户</span>
                     </div>
-                `).join('');
-            }
-            document.getElementById('yearStatsModal').style.display = 'flex';
-        }
+                `,
+      )
+      .join('');
+  }
+  document.getElementById('yearStatsModal').style.display = 'flex';
+}
 
-        function renderPublicPoolList() {
-            let pooled = clients.filter(c => !c.deleted && c.inPublicPool);
-            pooled.sort((a, b) => (b.publicPoolAt || '').localeCompare(a.publicPoolAt || ''));
-            let box = document.getElementById('publicPoolBody');
-            if (pooled.length === 0) {
-                box.innerHTML = '<div style="color:#94a3b8;">公海目前是空的</div>';
-                return;
-            }
-            box.innerHTML = pooled.map(c => {
-                let contacts = normalizeContacts(c);
-                let primaryName = contacts.length ? contacts[0].name : '（未填联系人）';
-                let followCount = Array.isArray(c.followHistory) ? c.followHistory.length : 0;
-                return `<div style="display:flex; justify-content:space-between; align-items:center; padding:10px 4px; border-bottom:1px solid #eef4f9;">
+function renderPublicPoolList() {
+  let pooled = clients.filter((c) => !c.deleted && c.inPublicPool);
+  pooled.sort((a, b) => (b.publicPoolAt || '').localeCompare(a.publicPoolAt || ''));
+  let box = document.getElementById('publicPoolBody');
+  if (pooled.length === 0) {
+    box.innerHTML = '<div style="color:#94a3b8;">公海目前是空的</div>';
+    return;
+  }
+  box.innerHTML = pooled
+    .map((c) => {
+      let contacts = normalizeContacts(c);
+      let primaryName = contacts.length ? contacts[0].name : '（未填联系人）';
+      let followCount = Array.isArray(c.followHistory) ? c.followHistory.length : 0;
+      return `<div style="display:flex; justify-content:space-between; align-items:center; padding:10px 4px; border-bottom:1px solid #eef4f9;">
                     <div><b>${escapeHtml(c.company)}</b><br><small style="color:#94a3b8;">${escapeHtml(primaryName)} ｜ 跟进${followCount}次 ｜ 移入日期：${formatDate(c.publicPoolAt)}</small></div>
                     <button class="btn-secondary" style="padding:0.4rem 1rem; font-size:0.8rem;" onclick="reactivateFromPublicPool('${c.id}')">移回主列表</button>
                 </div>`;
-            }).join('');
-        }
+    })
+    .join('');
+}
 
-        async function openPublicPoolModal() {
-            renderPublicPoolList();
-            document.getElementById('publicPoolModal').style.display = 'flex';
-        }
+async function openPublicPoolModal() {
+  renderPublicPoolList();
+  document.getElementById('publicPoolModal').style.display = 'flex';
+}
 
-        // ========== 表单 ==========
-        async function resetForm() {
-            document.getElementById("company").value = "";
-            await populateLinkedCustomerSelect();
-            document.getElementById("linkedCustomerSelect").value = "";
-            document.getElementById("country").value = "China";
-            document.getElementById("industry").value = "";
-            document.getElementById("productLine").value = "";
-            document.getElementById("scale").value = "11-50人";
-            document.getElementById("clientLevel").value = "基础⚪";
-            document.getElementById("intention").value = "中意向⭐";
-            document.getElementById("source").value = "展会";
-            document.getElementById("classOverride").value = "";
-            document.getElementById("followUpCycleDays").value = "";
-            document.getElementById("nextFollowDate").value = "";
-            document.getElementById("nextAction").value = "";
-            document.getElementById("website").value = "";
-            document.getElementById("linkedin").value = "";
-            document.getElementById("facebook").value = "";
-            document.getElementById("followNote").value = "";
-            document.getElementById("followHistoryBox").innerHTML = "";
-            document.getElementById("contactsTableBody").innerHTML = "";
-            addContactRow();
-            editId = null;
-            document.getElementById("editId").value = "";
-            document.getElementById("formTitleText").innerText = "新增外贸客户";
-            document.getElementById("formPanel").style.display = "none";
-        }
+// ========== 表单 ==========
+async function resetForm() {
+  document.getElementById('company').value = '';
+  await populateLinkedCustomerSelect();
+  document.getElementById('linkedCustomerSelect').value = '';
+  document.getElementById('country').value = 'China';
+  document.getElementById('industry').value = '';
+  document.getElementById('productLine').value = '';
+  document.getElementById('scale').value = '11-50人';
+  document.getElementById('clientLevel').value = '基础⚪';
+  document.getElementById('intention').value = '未知';
+  document.getElementById('source').value = '待核实';
+  document.getElementById('classOverride').value = '';
+  document.getElementById('followUpCycleDays').value = '';
+  document.getElementById('nextFollowDate').value = '';
+  document.getElementById('nextAction').value = '';
+  document.getElementById('website').value = '';
+  document.getElementById('linkedin').value = '';
+  document.getElementById('facebook').value = '';
+  document.getElementById('followNote').value = '';
+  document.getElementById('followHistoryBox').innerHTML = '';
+  document.getElementById('contactsTableBody').innerHTML = '';
+  addContactRow();
+  editId = null;
+  document.getElementById('editId').value = '';
+  document.getElementById('formTitleText').innerText = '新增外贸客户';
+  document.getElementById('formPanel').style.display = 'none';
+}
 
-        function renderFollowHistory(followHistory) {
-            let box = document.getElementById("followHistoryBox");
-            if (!followHistory || !followHistory.length) {
-                box.innerHTML = '<div class="form-group"><label>历史跟进记录</label><div style="color:#94a3b8;font-size:0.85rem;">暂无历史记录</div></div>';
-                return;
-            }
-            let items = followHistory.slice().reverse().map(f => `
+function renderFollowHistory(followHistory) {
+  let box = document.getElementById('followHistoryBox');
+  if (!followHistory || !followHistory.length) {
+    box.innerHTML =
+      '<div class="form-group"><label>历史跟进记录</label><div style="color:#94a3b8;font-size:0.85rem;">暂无历史记录</div></div>';
+    return;
+  }
+  let items = followHistory
+    .slice()
+    .reverse()
+    .map(
+      (f) => `
                 <div style="padding:8px 12px;border-bottom:1px solid #eef4f9;font-size:0.85rem;">
                     <b>${formatDate(f.date)}</b>　${escapeHtml(f.note || '')}
                 </div>
-            `).join('');
-            box.innerHTML = `<div class="form-group"><label>历史跟进记录（共${followHistory.length}条，最新在上）</label><div style="max-height:180px;overflow-y:auto;border:1px solid #e3eff8;border-radius:12px;">${items}</div></div>`;
-        }
+            `,
+    )
+    .join('');
+  box.innerHTML = `<div class="form-group"><label>历史跟进记录（共${followHistory.length}条，最新在上）</label><div style="max-height:180px;overflow-y:auto;border:1px solid #e3eff8;border-radius:12px;">${items}</div></div>`;
+}
 
-        async function saveClient() {
-            let company = document.getElementById("company").value.trim();
-            if (!company) { alert("公司不能为空"); return; }
-            let contacts = getContactsFromForm();
+async function saveClient() {
+  if (!canChange()) return;
+  let company = document.getElementById('company').value.trim();
+  if (!company) {
+    alert('公司不能为空');
+    return;
+  }
+  if (clients.some((c) => c.id !== editId && c.company.trim().toLowerCase() === company.toLowerCase())) {
+    alert('已有同名客户，请核对原档案、公海或已删除记录');
+    return;
+  }
+  let contacts = getContactsFromForm();
 
-            let existing = editId ? clients.find(c => c.id === editId) : null;
-            let followHistory = existing && Array.isArray(existing.followHistory) ? existing.followHistory.slice() : [];
-            let newNote = document.getElementById("followNote").value.trim();
-            if (newNote) {
-                followHistory.push({ date: getToday(), note: newNote });
-            }
+  let existing = editId ? clients.find((c) => c.id === editId) : null;
+  let followHistory = existing && Array.isArray(existing.followHistory) ? existing.followHistory.slice() : [];
+  if (editId && !existing) {
+    alert('客户已变化，请重开');
+    return;
+  }
+  let newNote = document.getElementById('followNote').value.trim();
+  if (newNote) {
+    followHistory.push({ date: getToday(), note: newNote });
+  }
 
-            let client = {
-                id: editId || genId(),
-                company: company,
-                contacts: contacts,
-                linkedCustomerCompany: document.getElementById("linkedCustomerSelect").value,
-                country: document.getElementById("country").value.trim(),
-                industry: document.getElementById("industry").value.trim(),
-                productLine: document.getElementById("productLine").value.trim(),
-                scale: document.getElementById("scale").value,
-                clientLevel: document.getElementById("clientLevel").value,
-                intention: document.getElementById("intention").value,
-                source: document.getElementById("source").value,
-                classOverride: document.getElementById("classOverride").value,
-                followUpCycleDays: document.getElementById("followUpCycleDays").value,
-                nextFollowDate: document.getElementById("nextFollowDate").value,
-                nextAction: document.getElementById("nextAction").value.trim(),
-                website: document.getElementById("website").value.trim(),
-                linkedin: document.getElementById("linkedin").value.trim(),
-                facebook: document.getElementById("facebook").value.trim(),
-                followHistory: followHistory,
-                deleted: existing ? existing.deleted : false,
-                deletedAt: existing ? existing.deletedAt : null
-            };
-            if (editId) {
-                let idx = clients.findIndex(c => c.id === editId);
-                if (idx !== -1) clients[idx] = client;
-            } else {
-                clients.push(client);
-            }
-            saveLocal();
-            await saveToCloud();
-            await render();
-            resetForm();
-            showToast("已保存并同步云端");
-        }
+  let client = {
+    ...(existing || {}),
+    billingNames:
+      existing && company !== existing.company
+        ? [existing.billingNames, existing.company].filter(Boolean).join('；')
+        : existing?.billingNames || '',
+    id: editId || genId(),
+    company: company,
+    contacts: contacts,
+    linkedCustomerCompany: document.getElementById('linkedCustomerSelect').value,
+    country: document.getElementById('country').value.trim(),
+    industry: document.getElementById('industry').value.trim(),
+    productLine: document.getElementById('productLine').value.trim(),
+    scale: document.getElementById('scale').value,
+    clientLevel: document.getElementById('clientLevel').value,
+    intention: document.getElementById('intention').value,
+    source: document.getElementById('source').value,
+    classOverride: document.getElementById('classOverride').value,
+    followUpCycleDays: document.getElementById('followUpCycleDays').value,
+    nextFollowDate: document.getElementById('nextFollowDate').value,
+    nextAction: document.getElementById('nextAction').value.trim(),
+    website: document.getElementById('website').value.trim(),
+    linkedin: document.getElementById('linkedin').value.trim(),
+    facebook: document.getElementById('facebook').value.trim(),
+    followHistory: followHistory,
+    deleted: existing ? existing.deleted : false,
+    deletedAt: existing ? existing.deletedAt : null,
+  };
+  if (editId) {
+    let idx = clients.findIndex((c) => c.id === editId);
+    if (idx !== -1) clients[idx] = client;
+  } else {
+    clients.push(client);
+  }
+  formRetry = true;
+  saveLocal();
+  const synced = await saveToCloud();
+  await render();
+  if (synced) {
+    formRetry = false;
+    await resetForm();
+  }
+  if (synced) showToast('已保存并同步云端');
+}
 
-        // 只读查看客户信息，不用进编辑模式就能看全部资料
-        window.viewClient = function(id) {
-            let c = clients.find(c => c.id === id);
-            if (!c) return;
-            let cls = computeClassification(c);
-            let contacts = normalizeContacts(c);
-            let contactsHtml = contacts.length
-                ? contacts.map(p => `<div style="padding:6px 0; border-bottom:1px solid #eef4f9;"><b>${escapeHtml(p.name)}</b>${p.title ? ' · ' + escapeHtml(p.title) : ''}<br><small style="color:#5d7f9a;">${escapeHtml(p.email) || '—'} ｜ ${escapeHtml(p.phone) || '—'}</small></div>`).join('')
-                : '<div style="color:#94a3b8;">暂无联系人</div>';
-            let followHistory = Array.isArray(c.followHistory) ? c.followHistory : [];
-            let followHtml = followHistory.length
-                ? followHistory.slice().reverse().slice(0, 5).map(f => `<div style="padding:6px 0; border-bottom:1px solid #eef4f9; font-size:0.85rem;"><b>${formatDate(f.date)}</b>　${escapeHtml(f.note || '')}</div>`).join('')
-                : '<div style="color:#94a3b8;font-size:0.85rem;">暂无跟进记录</div>';
-            let socialLinks = [];
-            if (c.website) socialLinks.push(`<a href="${escapeHtml(c.website)}" target="_blank" style="color:#0e4b6e;"><i class="fas fa-globe"></i> 官网</a>`);
-            if (c.linkedin) socialLinks.push(`<a href="${escapeHtml(c.linkedin)}" target="_blank" style="color:#0e4b6e;"><i class="fab fa-linkedin"></i> LinkedIn</a>`);
-            if (c.facebook) socialLinks.push(`<a href="${escapeHtml(c.facebook)}" target="_blank" style="color:#0e4b6e;"><i class="fab fa-facebook"></i> Facebook</a>`);
-            let socialHtml = socialLinks.length ? `<div style="margin-top:0.6rem; display:flex; gap:1rem; font-size:0.85rem;">${socialLinks.join('')}</div>` : '';
+// 只读查看客户信息，不用进编辑模式就能看全部资料
+window.viewClient = function (id) {
+  let c = clients.find((c) => String(c.id) === String(id));
+  if (!c) return;
+  let cls = computeClassification(c);
+  let contacts = normalizeContacts(c);
+  let contactsHtml = contacts.length
+    ? contacts
+        .map(
+          (p) =>
+            `<div style="padding:6px 0; border-bottom:1px solid #eef4f9;"><b>${escapeHtml(p.name)}</b>${p.title ? ' · ' + escapeHtml(p.title) : ''}<br><small style="color:#5d7f9a;">${escapeHtml(p.email) || '—'} ｜ ${escapeHtml(p.phone) || '—'}</small></div>`,
+        )
+        .join('')
+    : '<div style="color:#94a3b8;">暂无联系人</div>';
+  let followHistory = Array.isArray(c.followHistory) ? c.followHistory : [];
+  let followHtml = followHistory.length
+    ? followHistory
+        .slice()
+        .reverse()
+        .slice(0, 5)
+        .map(
+          (f) =>
+            `<div style="padding:6px 0; border-bottom:1px solid #eef4f9; font-size:0.85rem;"><b>${formatDate(f.date)}</b>　${escapeHtml(f.note || '')}</div>`,
+        )
+        .join('')
+    : '<div style="color:#94a3b8;font-size:0.85rem;">暂无跟进记录</div>';
+  let socialLinks = [];
+  if (c.website)
+    socialLinks.push(
+      `<a href="${escapeHtml(c.website)}" target="_blank" style="color:#0e4b6e;"><i class="fas fa-globe"></i> 官网</a>`,
+    );
+  if (c.linkedin)
+    socialLinks.push(
+      `<a href="${escapeHtml(c.linkedin)}" target="_blank" style="color:#0e4b6e;"><i class="fab fa-linkedin"></i> LinkedIn</a>`,
+    );
+  if (c.facebook)
+    socialLinks.push(
+      `<a href="${escapeHtml(c.facebook)}" target="_blank" style="color:#0e4b6e;"><i class="fab fa-facebook"></i> Facebook</a>`,
+    );
+  let socialHtml = socialLinks.length
+    ? `<div style="margin-top:0.6rem; display:flex; gap:1rem; font-size:0.85rem;">${socialLinks.join('')}</div>`
+    : '';
 
-            document.getElementById('viewClientBody').innerHTML = `
+  document.getElementById('viewClientBody').innerHTML = `
                 <h3 style="color:#0e4b6e; margin-bottom:0.3rem;">${escapeHtml(c.company)}</h3>
                 <div style="margin-bottom:0.8rem;">
-                    <span class="badge ${classBadgeClass(cls.label)}">${cls.label}${cls.manual ? ' (手动)' : ''}</span>
-                    <span class="badge ${c.clientLevel && c.clientLevel.includes('金') ? 'level-gold' : ''}">${escapeHtml(c.clientLevel || '')}</span>
-                    <span class="badge ${c.intention && c.intention.includes('高') ? 'intent-high' : 'intent-mid'}">${escapeHtml(c.intention || '')}</span>
+                    <span class="badge ${classBadgeClass(cls.label)}">${escapeHtml(cls.label)}${cls.manual ? ' (手动)' : ''}</span>
+                    <span class="badge ${c.clientLevel && (c.clientLevel || '').includes('金') ? 'level-gold' : ''}">${escapeHtml(c.clientLevel || '')}</span>
+                    <span class="badge ${c.intention && (c.intention || '').includes('高') ? 'intent-high' : 'intent-mid'}">${escapeHtml(c.intention || '')}</span>
                 </div>
                 ${socialHtml}
                 <div style="margin-top:1rem; font-size:0.85rem; line-height:1.9;">
@@ -1152,201 +1506,2212 @@ ${jsonShape}
                     <div><b>产品线：</b>${escapeHtml(c.productLine) || '—'}</div>
                     <div><b>规模：</b>${escapeHtml(c.scale) || '—'}</div>
                     <div><b>来源：</b>${escapeHtml(c.source) || '—'}</div>
-                    <div><b>下次跟进：</b>${c.nextFollowDate || '—'}${c.nextAction ? '（' + escapeHtml(c.nextAction) + '）' : ''}</div>
+                    <div><b>下次跟进：</b>${escapeHtml(c.nextFollowDate) || '—'}${c.nextAction ? '（' + escapeHtml(c.nextAction) + '）' : ''}</div>
                 </div>
                 <div style="margin-top:1rem;"><b style="font-size:0.85rem;">联系人</b><div style="margin-top:0.4rem;">${contactsHtml}</div></div>
                 <div style="margin-top:1rem;"><b style="font-size:0.85rem;">最近跟进记录</b><div style="margin-top:0.4rem;">${followHtml}</div></div>
             `;
-            document.getElementById('viewClientEditBtn').onclick = () => {
-                document.getElementById('viewClientModal').style.display = 'none';
-                editClient(id);
-            };
-            document.getElementById('viewClientModal').style.display = 'flex';
-        };
+  document.getElementById('viewClientEditBtn').onclick = () => {
+    document.getElementById('viewClientModal').style.display = 'none';
+    editClient(id);
+  };
+  document.getElementById('viewClientModal').style.display = 'flex';
+};
 
-        window.editClient = async function(id) {
-            let c = clients.find(c => c.id === id);
-            if (!c) return;
-            await populateLinkedCustomerSelect();
-            document.getElementById("company").value = c.company || "";
-            document.getElementById("linkedCustomerSelect").value = c.linkedCustomerCompany || "";
-            document.getElementById("country").value = c.country || "China";
-            document.getElementById("industry").value = c.industry || "";
-            document.getElementById("productLine").value = c.productLine || "";
-            document.getElementById("scale").value = c.scale || "11-50人";
-            document.getElementById("clientLevel").value = c.clientLevel;
-            document.getElementById("intention").value = c.intention;
-            document.getElementById("source").value = c.source || "展会";
-            document.getElementById("classOverride").value = c.classOverride || "";
-            document.getElementById("followUpCycleDays").value = c.followUpCycleDays || "";
-            document.getElementById("nextFollowDate").value = c.nextFollowDate || "";
-            document.getElementById("nextAction").value = c.nextAction || "";
-            document.getElementById("website").value = c.website || "";
-            document.getElementById("linkedin").value = c.linkedin || "";
-            document.getElementById("facebook").value = c.facebook || "";
-            document.getElementById("followNote").value = "";
-            document.getElementById("contactsTableBody").innerHTML = "";
-            let contacts = normalizeContacts(c);
-            if (contacts.length === 0) contacts = [{ name: '', title: '', email: '', phone: '' }];
-            contacts.forEach(ct => addContactRow(ct));
-            renderFollowHistory(c.followHistory);
-            editId = c.id;
-            document.getElementById("editId").value = c.id;
-            document.getElementById("formTitleText").innerText = "编辑客户";
-            document.getElementById("formPanel").style.display = "block";
-            window.scrollTo({ top: document.getElementById("formPanel").offsetTop - 20, behavior: 'smooth' });
-        };
+window.editClient = async function (id) {
+  if (!canChange()) return;
+  let c = clients.find((c) => String(c.id) === String(id));
+  if (!c) return;
+  await populateLinkedCustomerSelect();
+  document.getElementById('company').value = c.company || '';
+  V.option('linkedCustomerSelect', c.linkedCustomerCompany || '');
+  document.getElementById('country').value = c.country || 'China';
+  document.getElementById('industry').value = c.industry || '';
+  document.getElementById('productLine').value = c.productLine || '';
+  document.getElementById('scale').value = c.scale || '11-50人';
+  document.getElementById('clientLevel').value = c.clientLevel;
+  document.getElementById('intention').value = c.intention;
+  V.option('source', c.source || '待核实');
+  V.option('intention', c.intention || '未知');
+  V.option('clientLevel', c.clientLevel || '基础⚪');
+  document.getElementById('classOverride').value = c.classOverride || '';
+  document.getElementById('followUpCycleDays').value = c.followUpCycleDays || '';
+  document.getElementById('nextFollowDate').value = c.nextFollowDate || '';
+  document.getElementById('nextAction').value = c.nextAction || '';
+  document.getElementById('website').value = c.website || '';
+  document.getElementById('linkedin').value = c.linkedin || '';
+  document.getElementById('facebook').value = c.facebook || '';
+  document.getElementById('followNote').value = '';
+  document.getElementById('contactsTableBody').innerHTML = '';
+  let contacts = normalizeContacts(c);
+  if (contacts.length === 0) contacts = [{ name: '', title: '', email: '', phone: '' }];
+  contacts.forEach((ct) => addContactRow(ct));
+  renderFollowHistory(c.followHistory);
+  editId = c.id;
+  document.getElementById('editId').value = c.id;
+  document.getElementById('formTitleText').innerText = '编辑客户';
+  document.getElementById('formPanel').style.display = 'block';
+  window.scrollTo({ top: document.getElementById('formPanel').offsetTop - 20, behavior: 'smooth' });
+};
 
-        // 删除改为软删除（打标记，不真的抹掉），避免误删无法找回
-        window.deleteClient = async function(id) {
-            if (confirm("确定删除？（删除后数据仍保留，可联系恢复，不会真的从云端抹掉）")) {
-                let idx = clients.findIndex(c => c.id === id);
-                if (idx !== -1) { clients[idx].deleted = true; clients[idx].deletedAt = getToday(); }
-                saveLocal();
-                await saveToCloud();
-                await render();
-                showToast("已删除");
-            }
-        };
+// 删除改为软删除（打标记，不真的抹掉），避免误删无法找回
+window.deleteClient = async function (id) {
+  if (!canChange()) return;
+  if (confirm('确定删除？（删除后数据仍保留，可联系恢复，不会真的从云端抹掉）')) {
+    let idx = clients.findIndex((c) => c.id === id);
+    if (idx !== -1) {
+      clients[idx].deleted = true;
+      clients[idx].deletedAt = getToday();
+    }
+    saveLocal();
+    const synced = await saveToCloud();
+    await render();
+    if (synced) showToast('已删除');
+  }
+};
 
-        window.quickFollow = async function(id) {
-            let c = clients.find(c => c.id === id);
-            if (!c) return;
-            let note = prompt("这次跟进聊了什么（会追加到历史记录，不会覆盖之前的）:");
-            if (note === null || !note.trim()) return;
-            if (!Array.isArray(c.followHistory)) c.followHistory = [];
-            c.followHistory.push({ date: getToday(), note: note.trim() });
-            let newDate = prompt("下次跟进日期（可留空不改）:", c.nextFollowDate || "");
-            if (newDate !== null && newDate.trim()) c.nextFollowDate = newDate.trim();
-            saveLocal();
-            await saveToCloud();
-            await render();
-            showToast("已更新跟进记录");
-        };
+window.quickFollow = async function (id) {
+  let c = clients.find((c) => String(c.id) === String(id));
+  if (!c) return;
+  let note = prompt('这次跟进聊了什么（会追加到历史记录，不会覆盖之前的）:');
+  if (note === null || !note.trim()) return;
+  if (!canChange()) return;
+  if (!Array.isArray(c.followHistory)) c.followHistory = [];
+  c.followHistory.push({ date: getToday(), note: note.trim() });
+  let newDate = prompt('下次跟进日期（可留空不改）:', c.nextFollowDate || '');
+  if (newDate?.trim() && /^\d{4}-\d{2}-\d{2}$/.test(newDate.trim()) && Number.isFinite(Date.parse(newDate)))
+    c.nextFollowDate = newDate.trim();
+  else if (newDate?.trim()) alert('日期无效，保留原定日期');
+  saveLocal();
+  const synced = await saveToCloud();
+  await render();
+  if (synced) showToast('已更新跟进记录');
+};
 
-        // ========== Excel导出/导入 ==========
-        function exportExcel() {
-            let visible = clients.filter(c => !c.deleted);
-            if (!visible.length) { alert("无数据"); return; }
-            let headers = ["公司","联系人（多个用；分隔）","国家","行业","产品线","规模","等级","意向","来源","分类","邮箱（多个用；分隔）","电话（多个用；分隔）","下次跟进","下一步动作","最新跟进记录"];
-            let data = visible.map(c => {
-                let cls = computeClassification(c);
-                let lastFollow = Array.isArray(c.followHistory) && c.followHistory.length ? c.followHistory[c.followHistory.length - 1] : null;
-                let contacts = normalizeContacts(c);
-                let names = contacts.map(p => p.name).filter(Boolean).join('；');
-                let emails = contacts.map(p => p.email).filter(Boolean).join('；');
-                let phones = contacts.map(p => p.phone).filter(Boolean).join('；');
-                return [c.company, names, c.country, c.industry, c.productLine, c.scale, c.clientLevel, c.intention, c.source, cls.label, emails, phones, c.nextFollowDate, c.nextAction, lastFollow ? `${lastFollow.date} ${lastFollow.note}` : ''];
-            });
-            let ws = XLSX.utils.aoa_to_sheet([headers, ...data]);
-            let wb = XLSX.utils.book_new();
-            XLSX.utils.book_append_sheet(wb, ws, "客户");
-            XLSX.writeFile(wb, `客户_${getToday()}.xlsx`);
-        }
+// ========== Excel导出/导入 ==========
+function exportExcel() {
+  let visible = clients.filter((c) => !c.deleted);
+  if (!visible.length) {
+    alert('无数据');
+    return;
+  }
+  let headers = [
+    '公司',
+    '联系人（多个用；分隔）',
+    '国家',
+    '行业',
+    '产品线',
+    '规模',
+    '等级',
+    '意向',
+    '来源',
+    '分类',
+    '邮箱（多个用；分隔）',
+    '电话（多个用；分隔）',
+    '下次跟进',
+    '下一步动作',
+    '最新跟进记录',
+  ];
+  let data = visible.map((c) => {
+    let cls = computeClassification(c);
+    let lastFollow =
+      Array.isArray(c.followHistory) && c.followHistory.length
+        ? c.followHistory[c.followHistory.length - 1]
+        : null;
+    let contacts = normalizeContacts(c);
+    let names = contacts
+      .map((p) => p.name)
+      .filter(Boolean)
+      .join('；');
+    let emails = contacts
+      .map((p) => p.email)
+      .filter(Boolean)
+      .join('；');
+    let phones = contacts
+      .map((p) => p.phone)
+      .filter(Boolean)
+      .join('；');
+    return [
+      c.company,
+      names,
+      c.country,
+      c.industry,
+      c.productLine,
+      c.scale,
+      c.clientLevel,
+      c.intention,
+      c.source,
+      cls.label,
+      emails,
+      phones,
+      c.nextFollowDate,
+      c.nextAction,
+      lastFollow ? `${lastFollow.date} ${lastFollow.note}` : '',
+    ];
+  });
+  let ws = XLSX.utils.aoa_to_sheet([headers, ...data]);
+  let wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, '客户');
+  XLSX.writeFile(wb, `客户_${getToday()}.xlsx`);
+}
 
-        function importExcel(file) {
-            let reader = new FileReader();
-            reader.onload = async function(e) {
-                let wb = XLSX.read(new Uint8Array(e.target.result), { type: "array" });
-                let ws = wb.Sheets[wb.SheetNames[0]];
-                let rows = XLSX.utils.sheet_to_json(ws, { header: 1 });
-                if (rows.length < 2) { alert("无数据"); return; }
-                let imported = [];
-                for (let i = 1; i < rows.length; i++) {
-                    let r = rows[i];
-                    if (r[0]) {
-                        // 支持"姓名；分号"格式的多联系人，跟邮箱/电话按位置对应；对不上就只填第一个联系人的邮箱电话
-                        let names = r[1] ? String(r[1]).split(/[；;]/).map(s => s.trim()).filter(Boolean) : [];
-                        let emails = r[10] ? String(r[10]).split(/[；;]/).map(s => s.trim()).filter(Boolean) : [];
-                        let phones = r[11] ? String(r[11]).split(/[；;]/).map(s => s.trim()).filter(Boolean) : [];
-                        let contacts = names.length ? names.map((n, idx) => ({ name: n, title: '', email: emails[idx] || '', phone: phones[idx] || '' })) : [];
-                        imported.push({
-                            id: genId(),
-                            company: String(r[0]).trim(),
-                            contacts: contacts,
-                            linkedCustomerCompany: "",
-                            country: r[2] ? String(r[2]).trim() : "",
-                            industry: r[3] ? String(r[3]).trim() : "",
-                            productLine: r[4] ? String(r[4]).trim() : "",
-                            scale: r[5] ? String(r[5]).trim() : "11-50人",
-                            clientLevel: r[6] ? String(r[6]).trim() : "基础⚪",
-                            intention: r[7] ? String(r[7]).trim() : "中意向⭐",
-                            source: r[8] ? String(r[8]).trim() : "展会",
-                            classOverride: "",
-                            followUpCycleDays: "",
-                            nextFollowDate: r[12] ? String(r[12]).trim() : "",
-                            nextAction: r[13] ? String(r[13]).trim() : "",
-                            followHistory: r[14] ? [{ date: getToday(), note: String(r[14]).trim() }] : [],
-                            deleted: false, deletedAt: null
-                        });
-                    }
-                }
-                if (confirm(`导入 ${imported.length} 条，确定替换现有客户？取消则追加`)) clients = imported;
-                else clients = [...clients, ...imported];
-                saveLocal();
-                await saveToCloud();
-                await render();
-                showToast("导入成功");
-            };
-            reader.readAsArrayBuffer(file);
-        }
-
-        // ========== 初始化 ==========
-        async function initCRM() {
-            await loadFromCloud();
-            await populateLinkedCustomerSelect();
-            document.getElementById("searchBtn").onclick = () => { aiFilter = null; aiShowBar(null); searchKeyword = document.getElementById("searchInput").value; render(); };
-            document.getElementById("searchInput").addEventListener("keydown", e => { if (e.key === "Enter") document.getElementById("searchBtn").click(); });
-            document.getElementById("clearSearchBtn").onclick = () => { document.getElementById("searchInput").value = ""; searchKeyword = ""; document.getElementById("classFilter").value = ""; classFilterValue = ""; specialFilterValue = ""; aiFilter = null; aiShowBar(null); render(); };
-            document.getElementById("classFilter").onchange = (e) => { classFilterValue = e.target.value; render(); };
-            document.getElementById("showAddFormBtn").onclick = async () => { await resetForm(); document.getElementById("formPanel").style.display = "block"; };
-            document.getElementById("cancelFormBtn").onclick = resetForm;
-            document.getElementById("saveClientBtn").onclick = saveClient;
-            document.getElementById("exportAllBtn").onclick = exportExcel;
-            document.getElementById("importBtn").onclick = () => document.getElementById("importFile").click();
-            document.getElementById("importFile").onchange = (e) => { if(e.target.files[0]) importExcel(e.target.files[0]); e.target.value = ""; };
-            document.getElementById("backupBtn").onclick = backupAllData;
-            document.getElementById("importBackupBtn").onclick = () => document.getElementById("importBackupFile").click();
-            document.getElementById("importBackupFile").onchange = importBackupData;
-            document.getElementById("yearStatsBtn").onclick = openYearStatsModal;
-            document.getElementById("publicPoolBtn").onclick = openPublicPoolModal;
-            document.getElementById("selectAllCheckbox").onclick = (e) => document.querySelectorAll(".client-checkbox").forEach(cb => cb.checked = e.target.checked);
-        }
-
-        document.getElementById("unlockBtn").onclick = unlock;
-        document.getElementById("passwordInput").addEventListener("keypress", e => {
-            if (e.key === "Enter") {
-                if (document.getElementById("unlockBtn").disabled) {
-                    document.getElementById("lockError").innerText = "⏳ 云端密码校验中，请稍等几秒再试";
-                    return;
-                }
-                unlock();
-            }
+function importExcel(file) {
+  let reader = new FileReader();
+  reader.onload = async function (e) {
+    let wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+    let ws = wb.Sheets[wb.SheetNames[0]];
+    let rows = XLSX.utils.sheet_to_json(ws, { header: 1 });
+    if (rows.length < 2) {
+      alert('无数据');
+      return;
+    }
+    let imported = [];
+    for (let i = 1; i < rows.length; i++) {
+      let r = rows[i];
+      if (r[0]) {
+        // 支持"姓名；分号"格式的多联系人，跟邮箱/电话按位置对应；对不上就只填第一个联系人的邮箱电话
+        let names = r[1]
+          ? String(r[1])
+              .split(/[；;]/)
+              .map((s) => s.trim())
+              .filter(Boolean)
+          : [];
+        let emails = r[10]
+          ? String(r[10])
+              .split(/[；;]/)
+              .map((s) => s.trim())
+              .filter(Boolean)
+          : [];
+        let phones = r[11]
+          ? String(r[11])
+              .split(/[；;]/)
+              .map((s) => s.trim())
+              .filter(Boolean)
+          : [];
+        let contacts = names.length
+          ? names.map((n, idx) => ({
+              name: n,
+              title: '',
+              email: emails[idx] || '',
+              phone: phones[idx] || '',
+            }))
+          : [];
+        imported.push({
+          id: genId(),
+          company: String(r[0]).trim(),
+          contacts: contacts,
+          linkedCustomerCompany: '',
+          country: r[2] ? String(r[2]).trim() : '',
+          industry: r[3] ? String(r[3]).trim() : '',
+          productLine: r[4] ? String(r[4]).trim() : '',
+          scale: r[5] ? String(r[5]).trim() : '11-50人',
+          clientLevel: r[6] ? String(r[6]).trim() : '基础⚪',
+          intention: r[7] ? String(r[7]).trim() : '中意向⭐',
+          source: r[8] ? String(r[8]).trim() : '展会',
+          classOverride: '',
+          followUpCycleDays: '',
+          nextFollowDate: r[12] ? String(r[12]).trim() : '',
+          nextAction: r[13] ? String(r[13]).trim() : '',
+          followHistory: r[14] ? [{ date: getToday(), note: String(r[14]).trim() }] : [],
+          deleted: false,
+          deletedAt: null,
         });
-        document.getElementById("changePwdBtn").onclick = changePwd;
+      }
+    }
+    if (!canChange()) return;
+    if (!confirm('Excel 不含完整历史。只追加未重名公司，不替换现有档案。确定继续？')) return;
+    const seen = new Set(clients.map((c) => c.company.trim().toLowerCase()));
+    for (const r of imported) {
+      let key = r.company.trim().toLowerCase();
+      if (key && !seen.has(key)) {
+        clients.push(r);
+        seen.add(key);
+      }
+    }
+    saveLocal();
+    const synced = await saveToCloud();
+    await render();
+    if (synced) showToast('导入成功');
+  };
+  reader.readAsArrayBuffer(file);
+}
 
-        // 页面一加载就去云端校验密码，校验完成前解锁按钮保持禁用，避免用过期本地密码误判
-        // 加了8秒超时兜底：万一网络慢或请求卡住，也不会让按钮永远转圈
-        (async function preloadPassword() {
-            try {
-                let timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('云端校验超时')), 8000));
-                let res = await Promise.race([
-                    fetch(`${WORKER_URL}/bin/${BIN_ID}/latest`, { headers: { 'X-Access-Token': ACCESS_TOKEN } }),
-                    timeoutPromise
-                ]);
-                if (res.ok) {
-                    let json = await res.json();
-                    let r = json.record;
-                    if (r && typeof r === 'object' && r.password) {
-                        currentPwd = r.password;
-                        localStorage.setItem("crm_password", currentPwd);
-                    }
-                }
-            } catch(e) { console.log('预加载密码失败，使用本地缓存密码', e); }
-            let btn = document.getElementById('unlockBtn');
-            btn.disabled = false;
-            btn.innerText = '进入系统';
-        })();
-    </script>
+// ========== 初始化 ==========
+async function initCRM() {
+  await populateLinkedCustomerSelect();
+  document.getElementById('searchBtn').onclick = () => {
+    aiFilter = null;
+    aiShowBar(null);
+    searchKeyword = document.getElementById('searchInput').value;
+    render();
+  };
+  document.getElementById('searchInput').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') document.getElementById('searchBtn').click();
+  });
+  document.getElementById('clearSearchBtn').onclick = () => {
+    document.getElementById('searchInput').value = '';
+    searchKeyword = '';
+    document.getElementById('classFilter').value = '';
+    classFilterValue = '';
+    specialFilterValue = '';
+    aiFilter = null;
+    aiShowBar(null);
+    render();
+  };
+  document.getElementById('classFilter').onchange = (e) => {
+    classFilterValue = e.target.value;
+    render();
+  };
+  document.getElementById('showAddFormBtn').onclick = async () => {
+    if (!canChange()) return;
+    await resetForm();
+    document.getElementById('formPanel').style.display = 'block';
+  };
+  document.getElementById('cancelFormBtn').onclick = resetForm;
+  document.getElementById('saveClientBtn').onclick = () => (pending ? retrySync() : saveClient());
+  document.getElementById('exportAllBtn').onclick = exportExcel;
+  document.getElementById('importBtn').onclick = () => document.getElementById('importFile').click();
+  document.getElementById('importFile').onchange = (e) => {
+    if (e.target.files[0]) importExcel(e.target.files[0]);
+    e.target.value = '';
+  };
+  document.getElementById('backupBtn').onclick = backupAllData;
+  document.getElementById('importBackupBtn').onclick = () =>
+    document.getElementById('importBackupFile').click();
+  document.getElementById('importBackupFile').onchange = importBackupData;
+  document.getElementById('yearStatsBtn').onclick = openYearStatsModal;
+  document.getElementById('publicPoolBtn').onclick = openPublicPoolModal;
+  document.getElementById('selectAllCheckbox').onclick = (e) =>
+    document.querySelectorAll('.client-checkbox').forEach((cb) => (cb.checked = e.target.checked));
+}
+
+document.getElementById('unlockBtn').onclick = unlock;
+document.getElementById('passwordInput').addEventListener('keypress', (e) => {
+  if (e.key === 'Enter') {
+    if (document.getElementById('unlockBtn').disabled) {
+      document.getElementById('lockError').innerText = '⏳ 云端密码校验中，请稍等几秒再试';
+      return;
+    }
+    unlock();
+  }
+});
+document.getElementById('changePwdBtn').onclick = changePwd;
+
+document.getElementById('unlockBtn').disabled = false;
+document.getElementById('unlockBtn').innerText = '进入系统';
+</script>
+<script>
+const V = (() => {
+  const $ = (id) => document.getElementById(id),
+    box = $('vbox'),
+    E = (x) => String(x ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';'),
+    N = (x) =>
+      String(x ?? '')
+        .normalize('NFKC')
+        .toLowerCase()
+        .trim()
+        .replace(/\s+/g, ' '),
+    compact = (x) => N(x).replace(/[\s.,，。·-]+/g, ''),
+    arr = (x) => (Array.isArray(x) ? x : []),
+    today = getToday,
+    day = (d, n) => new Date(Date.parse(d) + n * 86400000).toISOString().slice(0, 10),
+    valid = (d) => !d || (/^\d{4}-\d\d-\d\d$/.test(d) && Number.isFinite(Date.parse(d)) && day(d, 0) === d),
+    active = (c) => !c.deleted && !c.inPublicPool,
+    live = () => clients.filter(active),
+    get = (id) => clients.find((c) => String(c.id) === String(id)),
+    note = (x, cls = 'muted') => '<p class="' + cls + '">' + E(x) + '</p>',
+    card = (x) => '<section>' + x + '</section>',
+    button = (name, act, arg = '', cl = '') =>
+      '<button class="' + cl + '" data-act="' + act + '" data-arg="' + E(arg) + '">' + E(name) + '</button>',
+    input = (id, label, v = '', type = 'text') =>
+      '<label>' +
+      E(label) +
+      (type === 'area'
+        ? '<textarea id="' + id + '">' + E(v) + '</textarea>'
+        : '<input id="' + id + '" type="' + type + '" value="' + E(v) + '">') +
+      '</label>',
+    select = (id, label, list, v) =>
+      '<label>' +
+      E(label) +
+      '<select id="' +
+      id +
+      '">' +
+      list.map((x) => '<option ' + (x === v ? 'selected' : '') + '>' + E(x) + '</option>').join('') +
+      '</select></label>',
+    val = (id) => $(id).value.trim(),
+    grid = (x) => '<div class="grid">' + x + '</div>',
+    byDate = (a, b) => String(a.date || '').localeCompare(String(b.date || '')),
+    hist = (c) => arr(c.followHistory).slice().sort(byDate),
+    list = (x) => (x.length ? x.join('') : note('暂无可核对的记录')),
+    roles = [
+      '待开发',
+      '待报价',
+      '已报价待反馈',
+      '等待客户回复',
+      '等待内部处理',
+      '等待付款',
+      '订单执行中',
+      '已发货待反馈',
+      '长期培育',
+      '停止联系',
+    ],
+    stages = ['询价', '准备报价', '已报价', '样品测试', '谈判', '成交', '失单', '暂停'],
+    lost = ['未知', '价格', '交期', '技术', 'MOQ', '已有供应商', '项目暂缓', '未回复', '其他'],
+    sKey = 'sunlit3.' + BIN_ID + '.';
+  let current = '',
+    tab = '',
+    version = 0,
+    data = {},
+    errors = [],
+    loaded = '',
+    rows = [],
+    mode = '',
+    source = '',
+    reviewRevision = '',
+    snapshot = '',
+    finance = null,
+    dirty = false;
+  function option(id, x) {
+    let s = $(id);
+    if (![...s.options].some((o) => o.value === x)) s.add(new Option(x, x));
+    s.value = x;
+  }
+  function show(title, content) {
+    version++;
+    dirty = false;
+    box.innerHTML = '<header>' + E(title) + button('关闭', 'close') + '</header><main>' + content + '</main>';
+    if (!box.open) box.showModal();
+    box.scrollTop = 0;
+  }
+  box.addEventListener('input', () => (dirty = true));
+  box.oncancel = (e) => {
+    if (dirty && !confirm('放弃未保存的编辑？')) e.preventDefault();
+  };
+  box.onclose = () => {
+    finance = null;
+    box.innerHTML = '';
+    version++;
+  };
+  function close() {
+    dirty = false;
+    box.close();
+  }
+  function ready() {
+    $('vbar').innerHTML =
+      button('今日工作台', 'desk') +
+      
+      button('商机管理', 'deals') +
+      button('AI 新增客户', 'new') +
+      (parent!==window?button('AI 业务录入','daily06','','primary'):'') + button('跟进导入','follow') +
+      button('经营分析', 'stats');
+    $('searchInput').placeholder = '俄罗斯 Sergey / 斯洛伐克 泵 / 别名 / 产品';
+    let draft;
+    try {
+      draft = localStorage.getItem(sKey + 'draft');
+    } catch {}
+    if (draft === baseData) {
+      saved();
+      return;
+    }
+    if (draft) {
+      if (localStorage.getItem(sKey + 'before') === baseData) {
+        const recovered = JSON.parse(draft);
+        if (Array.isArray(recovered)) {
+          clients = recovered;
+          pending = true;
+          render();
+          $('retrySyncBtn').style.display = 'inline-flex';
+          updateSyncStatus(false, '已找回未同步草稿');
+          saveNotice();
+          return;
+        }
+      }
+      try {
+        localStorage.setItem(sKey + 'recovered', localStorage.getItem(sKey + 'draft'));
+        localStorage.removeItem(sKey + 'draft');
+      } catch {}
+      alert('此浏览器有未确认修改，请在备份与恢复中核对，避免重复录入。');
+      backup();
+    }
+  }
+  function saveSnap() {
+    if (!baseData) return;
+    let key = sKey + 'before';
+    if (localStorage.getItem(key) !== baseData) {
+      let prev = localStorage.getItem(key);
+      if (prev) localStorage.setItem(sKey + 'older', prev);
+      localStorage.setItem(key, baseData);
+    }
+  }
+  function stage() {
+    try {
+      if (!baseData || JSON.stringify(clients) === baseData) return;
+      saveSnap();
+      localStorage.setItem(sKey + 'draft', JSON.stringify(clients));
+    } catch {
+      alert('本地空间不足，请另行导出客户备份。');
+    }
+  }
+  function saved() {
+    try {
+      if (localStorage.getItem(sKey + 'draft') === baseData) localStorage.removeItem(sKey + 'draft');
+      localStorage.setItem('crm_backup', baseData);
+    } catch {
+      alert('云端已确认。本地缓存写入失败，请导出备份。');
+    }
+  }
+  function conflict() {
+    pending = true;
+    passwordUncertain = true;
+    updateSyncStatus(false, '版本冲突 · 已停止保存');
+    $('retrySyncBtn').style.display = 'none';
+    alert('云端版本变化，已停止继续提交。请先导出当前客户备份，刷新后对照云端及草稿，勿直接覆盖。');
+  }
+  async function commit(next) {
+    if (!canChange()) return false;
+    try {
+      saveSnap();
+      localStorage.setItem(sKey + 'draft', JSON.stringify(next));
+    } catch {
+      alert('无法建立本机备份，操作已取消。请释放浏览器存储空间。');
+      return false;
+    }
+    clients = next;
+    const ok = await saveToCloud();
+    if (box.open) close();
+    await render();
+    if (ok) showToast('云端已核对并保存');
+    return ok;
+  }
+  function backup() {
+    show(
+      '备份与恢复',
+      note(
+        '仅 CRM 客户、商机、背调和跟进，不含密码或其他系统。快照存于本机浏览器，清理浏览器会丢失，请另存到安全位置。',
+      ) +
+        button('导出当前 CRM', 'download') +
+        ['draft', 'before', 'older', 'recovered']
+          .map((k, i) => {
+            let x = localStorage.getItem(sKey + k);
+            return x
+              ? card(
+                  '<b>' +
+                    ['待核验草稿', '上次变更前', '更早快照', '上次会话未确认草稿'][i] +
+                    ' · ' +
+                    JSON.parse(x).length +
+                    ' 家（含归档）</b> ' +
+                    button('导出', 'download', k) +
+                    button('核对', 'review', k),
+                )
+              : '';
+          })
+          .join('') +
+        card('恢复已导出的 JSON · 先核对差异<input type="file" id="vfile" accept=".json">') +
+        '<div id="diff"></div>',
+    );
+    $('vfile').onchange = async (e) => {
+      try {
+        review(JSON.stringify(JSON.parse(await e.target.files[0].text()).clients));
+      } catch {
+        alert('备份格式不正确');
+      }
+    };
+  }
+  function download(k) {
+    const x = k ? JSON.parse(localStorage.getItem(sKey + k)) : clients,
+      a = document.createElement('a');
+    a.href = URL.createObjectURL(
+      new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), clients: x })], {
+        type: 'application/json',
+      }),
+    );
+    a.download = 'SUNLIT_CRM_' + (k || 'current') + '_' + today() + '.json';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  }
+  function review(str) {
+    $('diff').innerHTML = '';
+    snapshot = null;
+    const x = JSON.parse(str);
+    if (
+      !Array.isArray(x) ||
+      !x.length ||
+      new Set(x.map((c) => String(c.id))).size !== x.length ||
+      x.some(
+        (c) =>
+          !c.id ||
+          !/^[-\w]+$/.test(c.id) ||
+          !c.company ||
+          typeof c.company !== 'string' ||
+          !valid(c.nextFollowDate) ||
+          ['contacts', 'projects', 'followHistory', 'internal', 'researchLog'].some(
+            (k) => c[k] != null && !Array.isArray(c[k]),
+          ) ||
+          ![undefined, '', '老客户', '样品客户', '潜在客户'].includes(c.classOverride),
+      )
+    )
+      throw Error('不支持的备份，请核对客户ID及字段');
+    snapshot = x;
+    let add = x.filter((c) => !get(c.id)),
+      diff = x.filter((c) => get(c.id) && JSON.stringify(get(c.id)) !== JSON.stringify(c)),
+      del = clients.filter((c) => !x.some((a) => a.id === c.id));
+    $('diff').innerHTML = card(
+      note(
+        '整库恢复将新增 ' +
+          add.length +
+          '、变更 ' +
+          diff.length +
+          '、移除 ' +
+          del.length +
+          '。请只使用自己导出的可信备份。',
+        'warn',
+      ) +
+        [add, diff, del]
+          .map((a, i) => note(['新增', '变更', '移除'][i] + ' · ' + a.map((c) => c.company).join('、')))
+          .join('') +
+        button('全量恢复', 'restore'),
+    );
+  }
+  const countries = [
+    '俄罗斯 russia ru russian',
+    '美国 usa us unitedstates',
+    '菲律宾 philippines ph',
+    '斯洛伐克 slovakia sk',
+    '泰国 thailand th',
+    '伊朗 iran ir',
+    '意大利 italy it',
+    '新加坡 singapore sg',
+    '巴基斯坦 pakistan pk',
+    '越南 vietnam vn',
+    '德国 germany de',
+    '英国 uk unitedkingdom',
+    '印度 india in',
+    '澳大利亚 australia au',
+    '阿联酋 uae dubai',
+    '中国 china cn',
+  ];
+  function country(x) {
+    return countries.find((s) => s.split(' ').includes(compact(x))) || N(x);
+  }
+  function hay(c) {
+    return compact(
+      [
+        c.company,
+        c.linkedCustomerCompany,
+        c.aliases,
+        c.keywords,
+        c.industry,
+        c.productLine,
+        c.website,
+        c.nextAction,
+        c.preferences,
+        country(c.country),
+        ...normalizeContacts(c).flatMap((p) => [p.name, p.phone, p.email]),
+        ...hist(c).map((f) => f.note),
+        ...arr(c.projects).map((p) => p.title),
+      ].join(' '),
+    );
+  }
+  function match(c, q) {
+    let h = hay(c);
+    return N(q)
+      .replace(/([\u4e00-\u9fff])([a-z])/g, '$1 $2')
+      .split(/\s+/)
+      .every((w) => h.includes(compact(w)));
+  }
+  function domain(x) {
+    return N(x)
+      .replace(/^https?:\/\//, '')
+      .replace(/^www\./, '')
+      .split('/')[0];
+  }
+  function near(a, b) {
+    if (a === b || a.length < 5 || Math.abs(a.length - b.length) > 1) return false;
+    let i = 0;
+    while (i < a.length && a[i] === b[i]) i++;
+    return (
+      a.slice(i + 1) === b.slice(i + 1) || a.slice(i + 1) === b.slice(i) || a.slice(i) === b.slice(i + 1)
+    );
+  }
+  function candidates(r) {
+    let key = compact(r.company),
+      who = N(r.contact),
+      mail = N(r.email),
+      phone = String(r.phone || '').replace(/\D/g, ''),
+      site = domain(r.website) || mail.split('@')[1],
+      kw = N(r.keywords)
+        .split(/[,，、\s]+/)
+        .filter(Boolean);
+    return clients
+      .map((c) => {
+        let ps = normalizeContacts(c),
+          aliases = String(c.aliases || '')
+            .split(/[,，、;；]/)
+            .map(compact),
+          names = ps.flatMap((p) => N(p.name).split(/\s+/)),
+          why = [],
+          score = 0;
+        function hit(ok, n, t) {
+          if (ok) {
+            score += n;
+            why.push(t);
+          }
+        }
+        hit(r.id && String(c.id) === r.id, 150, 'ID');
+        hit(key && [compact(c.company), compact(c.linkedCustomerCompany)].includes(key), 100, '公司');
+        hit(key && aliases.includes(key), 65, '别名');
+        hit(key && key.length >= 3 && compact(c.company).includes(key), 10, '简称');
+        hit(key && near(key, compact(c.company)), 10, '近似名称');
+        hit(mail && ps.some((p) => N(p.email) === mail), 95, '邮箱');
+        hit(
+          phone.length >= 7 && ps.some((p) => String(p.phone || '').replace(/\D/g, '') === phone),
+          90,
+          '电话',
+        );
+        hit(
+          site &&
+            !['gmail.com', 'outlook.com', 'hotmail.com', 'yahoo.com', 'qq.com', '163.com'].includes(site) &&
+            (domain(c.website) === site || ps.some((p) => N(p.email).endsWith('@' + site))),
+          35,
+          '域名',
+        );
+        hit(
+          who && (names.includes(who) || ps.some((p) => N(p.name) === who) || aliases.includes(compact(who))),
+          45,
+          '联系人或别名',
+        );
+        hit(who && names.some((n) => near(who, n) && n !== who), 8, '拼写相近');
+        hit(who && aliases.includes(compact(r.country + who)), 65, '常用称呼');
+        const same = r.country && country(c.country) === country(r.country),
+          bad = !!((r.country && c.country && !same) || (r.id && r.id !== String(c.id)));
+        hit(same, 16, '国家');
+        hit(kw.length && kw.some((w) => hay(c).includes(compact(w))), 12, '关键词');
+        if (bad) why.push('信息冲突');
+        return { c, score, why: why.join(' / '), bad };
+      })
+      .filter((x) => x.score > 0 && !(x.score === 16))
+      .sort((a, b) => b.score - a.score);
+  }
+  const extra = {
+    stage: '商机阶段',
+    qty: '本次数量（含单位）',
+    annual: '年需求（含估算依据）',
+    ref: '报价或订单编号',
+    reason: '失单原因',
+    result: '成交或失单说明',
+    intention: '意向',
+    clientLevel: '客户等级',
+    status: '跟进状态',
+    pauseUntil: '暂停至（当天恢复）',
+    resume: '重新激活（是）',
+    newContact: '新增或补充联系人的全名',
+    title: '职位',
+    linkedin: 'LinkedIn',
+    facebook: 'Facebook',
+  };
+  const choices = {
+    stage: stages,
+    reason: lost,
+    status: roles,
+    potential: ['待评估', '高', '中', '低'],
+    intention: ['未知', '高意向🔥', '中意向⭐', '低意向🍃'],
+    clientLevel: ['基础⚪', '银牌🥈', '金牌🥇', '钻石⭐'],
+    resume: ['是'],
+  };
+  const moreKeys = [
+    'aliases',
+    'keywords',
+    'preferences',
+    'website',
+    'industry',
+    'productLine',
+    'source',
+    'linkedin',
+    'facebook',
+    'newContact',
+    'title',
+    'email',
+    'phone',
+    'research',
+    'strategy',
+    'evidence',
+    'stage',
+    'qty',
+    'annual',
+    'ref',
+    'reason',
+    'result',
+    'intention',
+    'clientLevel',
+    'potential',
+    'status',
+    'pauseUntil',
+    'resume',
+  ];
+  function extras(r, i) {
+    const used = moreKeys.filter((k) => r[k]);
+    const editor = (k) =>
+      choices[k]
+        ? select(
+            k + i,
+            fields[k],
+            ['', ...choices[k], ...(r[k] && !choices[k].includes(r[k]) ? [r[k]] : [])],
+            r[k],
+          )
+        : input(
+            k + i,
+            fields[k],
+            r[k],
+            ['research', 'strategy', 'preferences', 'result'].includes(k) ? 'area' : 'text',
+          );
+    return (
+      '<label><input type="checkbox" id="plan' +
+      i +
+      '" ' +
+      ((r.action || r.next) && r.kind !== '草稿' ? 'checked' : '') +
+      '> 更新计划（填写商机时只改该商机，空白保留）</label>' +
+      (used.length ? grid(used.map(editor).join('')) : '') +
+      '<details><summary>补充其他栏目</summary>' +
+      grid(
+        moreKeys
+          .filter((k) => !r[k])
+          .map(editor)
+          .join(''),
+      ) +
+      '</details><div id="delta' +
+      i +
+      '"></div>'
+    );
+  }
+  function mergeBusiness(c, r, plan, fail) {
+    const changes = [],
+      sensitive = [];
+    const log = (msg, critical = false) => {
+      changes.push(msg);
+      if (critical) sensitive.push(msg);
+    };
+    function set(obj, k, v, label, critical = false) {
+      if (!v || N(obj[k]) === N(v)) return;
+      log(label + '：' + (obj[k] || '空') + ' → ' + v, critical);
+      obj[k] = v;
+    }
+    for (let k in choices) if (r[k] && !choices[k].includes(r[k])) fail('请核实' + fields[k] + '选项');
+    if (!r.date || !valid(r.date) || r.date > today() || !valid(r.next) || !valid(r.pauseUntil))
+      fail('请核对发生日期、跟进日和暂停日');
+    if (r.id && r.id !== String(c.id)) fail('客户 ID 冲突');
+    if (
+      (r.company && compact(r.company) !== compact(c.company)) ||
+      (r.country && c.country && country(r.country) !== country(c.country))
+    )
+      log('请核对原线索 ' + r.company + ' ' + r.country + ' 与所选客户', true);
+    if (!r.note && r.kind !== '内部') fail('请填写实际沟通内容。仅更新资料时选内部');
+    const real = ['收到', '已联系'].includes(r.kind),
+      key = real ? 'followHistory' : 'internal',
+      items = arr(c[key]);
+    const duplicate =
+      r.note &&
+      items.some((f) => f.date === r.date && N(f.note) === N(r.note) && N(f.project) === N(r.project));
+    if (duplicate) return { duplicate: true, changes: [], sensitive: [] };
+    if (r.note) {
+      items.push({ date: r.date, kind: r.kind, note: r.note, project: r.project });
+      items.sort(byDate);
+      c[key] = items;
+      log((real ? '跟进历史' : '内部记录') + ' · ' + r.kind + ' · ' + r.date);
+    }
+    for (let k of ['aliases', 'keywords', 'productLine', 'preferences']) {
+      if (!r[k]) continue;
+      const sep = k === 'preferences' ? /\n/ : /[,，、；;\n]/,
+        parts = String(c[k] || '')
+          .split(sep)
+          .map(N);
+      const fresh = r[k]
+        .split(sep)
+        .map((x) => x.trim())
+        .filter((x) => {
+          if (!x || parts.includes(N(x))) return false;
+          parts.push(N(x));
+          return true;
+        });
+      if (fresh.length) {
+        c[k] = [c[k], ...fresh].filter(Boolean).join(k === 'preferences' ? '\n' : '，');
+        log('追加' + fields[k] + ' · ' + fresh.join('、'));
+      }
+    }
+    for (let k of ['industry', 'website', 'linkedin', 'facebook', 'source']) {
+      if (r[k] && c[k] && N(c[k]) !== N(r[k]) && !['待核实', '未知'].includes(c[k]))
+        fail(fields[k] + '已有不同内容，请清空建议值后单独核对');
+      set(c, k, r[k], fields[k]);
+    }
+    if (!c.country) set(c, 'country', r.country, '国家');
+    if (r.newContact || r.email || r.phone || r.title) {
+      const ps = normalizeContacts(c).map((p) => ({ ...p })),
+        name = r.newContact || r.contact;
+      const matches = ps.filter(
+        (p) =>
+          (name && N(p.name) === N(name)) ||
+          (r.email && N(p.email) === N(r.email)) ||
+          (r.phone && N(p.phone) === N(r.phone)),
+      );
+      if (matches.length > 1) fail('多人匹配，请核对联系人');
+      let who = matches[0];
+      if (!who && name && !r.newContact) {
+        let others = ps.filter((p) => N(p.name).split(/\s+/).includes(N(name)));
+        if (others.length === 1) who = others[0];
+      }
+      if (!who) {
+        if (!r.newContact) fail('新增联系人请填全名；仅用于匹配的邮箱或电话可从更新框清空');
+        who = { name: r.newContact };
+        ps.push(who);
+        log('新增联系人 · ' + r.newContact, true);
+      } else if (name && N(who.name) !== N(name) && !N(who.name).split(/\s+/).includes(N(name)))
+        fail('联系人和联系方式冲突');
+      for (let k of ['phone', 'email', 'title']) {
+        if (r[k] && who[k] && N(who[k]) !== N(r[k])) fail('联系人已有不同的' + fields[k] + '，请核对');
+        set(who, k, r[k], who.name + ' ' + fields[k], true);
+      }
+      c.contacts = ps;
+    }
+    if (r.research || r.strategy) {
+      if (!r.evidence) fail('背调或策略请附来源依据');
+      let logs = (c.researchLog ??= []);
+      if (
+        !logs.some(
+          (x) =>
+            x.date === r.date &&
+            N(x.text) === N(r.research) &&
+            N(x.evidence) === N(r.evidence) &&
+            N(x.strategy) === N(r.strategy),
+        )
+      ) {
+        logs.push({ date: r.date, text: r.research, strategy: r.strategy, evidence: r.evidence });
+        log('追加背调与策略 · ' + r.evidence);
+      }
+    }
+    for (let k of ['clientLevel', 'potential', 'intention', 'status']) set(c, k, r[k], fields[k], true);
+    if (r.resume) {
+      if (r.pauseUntil || r.status === '停止联系') fail('激活与暂停不能同时选择');
+      if (c.pauseUntil) {
+        log('解除暂停 · ' + c.pauseUntil, true);
+        c.pauseUntil = '';
+      }
+      if (c.status === '停止联系') set(c, 'status', '待开发', '恢复联系', true);
+    }
+    if (r.pauseUntil && r.pauseUntil <= today()) fail('暂停日应晚于今天');
+    set(c, 'pauseUntil', r.pauseUntil, '暂停至', true);
+    if (!r.project && [r.stage, r.qty, r.annual, r.ref, r.result, r.reason].some(Boolean))
+      fail('请填商机名称');
+    let target = c;
+    if (r.project) {
+      let ps = (c.projects ??= []),
+        found = ps.filter((p) => N(p.title) === N(r.project));
+      if (found.length > 1) fail('有多个同名商机，请核实');
+      let p = found[0];
+      if (
+        !p &&
+        (r.stage || r.qty || r.annual || r.ref || r.result || r.reason || (plan && (r.action || r.next)))
+      ) {
+        p = { id: genId(), title: r.project, stage: '询价', date: '', action: '' };
+        ps.push(p);
+        log('新建商机 · ' + r.project, true);
+      }
+      if (p) {
+        if (r.reason && (r.stage || p.stage) !== '失单') fail('仅失单商机可填失单原因');
+        if (r.stage && p.stage !== r.stage && p.reason) delete p.reason;
+        for (let k of ['stage', 'qty', 'annual', 'ref', 'reason', 'result'])
+          set(p, k, r[k], fields[k], k === 'stage' || k === 'reason' || !!p[k]);
+        if (p.stage === '失单' && !p.reason) set(p, 'reason', '未知', '失单原因', true);
+        target = p;
+      }
+    }
+    if (plan && (r.action || r.next)) {
+      let project = target !== c;
+      set(target, project ? 'action' : 'nextAction', r.action, project ? '商机下一步' : '客户下一步');
+      set(target, project ? 'date' : 'nextFollowDate', r.next, project ? '商机跟进日' : '客户跟进日');
+    }
+    return { changes, sensitive };
+  }
+  function businessBatch(final = false) {
+    const next = structuredClone(clients),
+      summary = [],
+      critical = [],
+      issues = [],
+      plans = new Map(),
+      meta = new Map();
+    let skip = 0;
+    for (let i = 0; i < rows.length; i++) {
+      const panel = $('delta' + i);
+      panel.innerHTML = '';
+      if (!$('ok' + i).checked) continue;
+      try {
+        const r = { ...rows[i] },
+          fail = (t) => {
+            throw Error(t);
+          };
+        for (let k of Object.keys(fields)) if ($(k + i)) r[k] = val(k + i);
+        let ix = next.findIndex((x) => String(x.id) === val('pick' + i) && active(x));
+        if (ix < 0) fail('请选择唯一客户');
+        const c = structuredClone(next[ix]),
+          plan = $('plan' + i).checked;
+        const { changes, sensitive, duplicate } = mergeBusiness(c, r, plan, fail);
+        if (duplicate || !changes.length) {
+          skip++;
+          panel.innerHTML = note(
+            duplicate ? '重复事件，整条跳过。若要补录资料请选择内部并清空原沟通内容。' : '无新增变化，跳过',
+          );
+          continue;
+        }
+        if (plan && (r.next || r.action)) {
+          const tag = c.id + '|' + N(r.project);
+          if (plans.has(tag)) fail('与第 ' + plans.get(tag) + ' 条计划冲突，同一客户或项目只勾一次更新计划');
+          plans.set(tag, i + 1);
+        }
+        for (let k of ['status', 'clientLevel', 'potential', 'intention', 'pauseUntil', 'resume', 'stage']) {
+          let tag = c.id + '|' + k + (k === 'stage' ? N(r.project) : '');
+          if (r[k] && meta.has(tag) && meta.get(tag) !== r[k])
+            fail('本批次' + fields[k] + '存在不同建议，请保留最终值');
+          if (r[k]) meta.set(tag, r[k]);
+        }
+        next[ix] = c;
+        panel.innerHTML =
+          note(c.company + ' · ' + changes.join(' ｜ '), '') +
+          (sensitive.length ? note('需单独确认 · ' + sensitive.join(' ｜ '), 'warn') : '');
+        summary.push(c.company + ' · ' + (r.project || '客户') + ' · ' + r.kind + ' ' + r.note.slice(0, 36));
+        if (sensitive.length) critical.push(c.company + ' · ' + r.project + ' · ' + sensitive.join('；'));
+      } catch (e) {
+        issues.push('第 ' + (i + 1) + ' 条：' + e.message);
+        panel.innerHTML = note(e.message, 'warn');
+      }
+    }
+    if (!final) return;
+    if (issues.length) throw Error(issues.join('\n'));
+    if (!summary.length) throw Error('没有新增变化，已跳过 ' + skip + ' 条');
+    if (
+      critical.length &&
+      !confirm('以下重要变更需要单独确认。取消可回到预览编辑，整批暂不写入。\n' + critical.join('\n'))
+    )
+      return;
+    if (
+      confirm(
+        '确认以下 ' + summary.length + ' 条属于 SUNLIT 并保存？跳过 ' + skip + ' 条。\n' + summary.join('\n'),
+      )
+    )
+      return commit(next);
+  }
+
+  const fields = {
+    company: '公司',
+    country: '国家',
+    contact: '联系人',
+    email: '邮箱',
+    phone: '电话',
+    website: '官网',
+    source: '来源',
+    evidence: '依据链接',
+    industry: '行业',
+    productLine: '产品',
+    aliases: '别名',
+    keywords: '关键词',
+    potential: '潜力',
+    research: '背调',
+    strategy: '开发策略',
+    preferences: '注意事项',
+    date: '日期',
+    note: '沟通内容',
+    action: '下一步',
+    next: '下次日期',
+    id: '客户ID',
+    kind: '类型',
+    project: '商机',
+    ...extra,
+  };
+  function start(kind) {
+    mode = kind;
+    source = '';
+    rows = [];
+    const sample =
+      kind === 'new'
+        ? {
+            company: '示例公司',
+            country: '美国',
+            contact: 'Alex',
+            source: 'Google 主动开发',
+            evidence: 'https://example.org',
+            research: '仅示范',
+            potential: '待评估',
+            strategy: '核对采购岗位',
+            action: '准备首封邮件',
+            next: today(),
+          }
+        : {
+            country: '德国',
+            contact: 'Michael',
+            kind: '收到',
+            note: '客户发来图纸，询价两把硬质合金动刀。客户预估测试通过后每年约20把，希望只看图片。',
+            project: '硬质合金镶嵌动刀',
+            stage: '准备报价',
+            qty: '2 把',
+            annual: '约 20 把，客户预估，测试通过后',
+            preferences: '只发图片，不发视频',
+            keywords: '切粒刀、硬质合金、Rotor',
+            intention: '高意向🔥',
+            status: '待报价',
+            action: '技术复核图纸并核算成本',
+            date: today(),
+            next: day(today(), 1),
+          };
+    show(
+      kind === 'new' ? 'AI 新增客户' : 'AI 智能业务更新 · 含跟进导入',
+      (kind === 'follow'
+        ? note(
+            '只补资料选「内部」并留空沟通内容。商机同名更新，异名需确认新建。',
+          )
+        : '') +
+        note('仅限 SUNLIT 客户') +
+        '<textarea id="paste" style="min-height:150px" placeholder="粘贴 AI 返回的 JSON"></textarea>' +
+        button('解析并查重', 'parse', '', 'primary') +
+        button('复制给 AI 的指令', 'prompt') +
+        card(
+          '<b>格式示例</b>' +
+            note(JSON.stringify([sample], null, 2)) +
+            note(
+              Object.entries(fields)
+                .filter(
+                  ([k]) =>
+                    kind === 'follow' ||
+                    (!Object.hasOwn(extra, k) && !['id', 'kind', 'note', 'project'].includes(k)),
+                )
+                .map(([k, v]) => k + ' ' + v)
+                .join(' · '),
+            ),
+        ) +
+        '<div id="rows"></div>',
+    );
+    if (kind === 'follow' && typeof demoStore !== 'undefined') {
+      const example = document.createElement('button');
+      example.textContent = '试用 Michael 示例';
+      example.onclick = () => {
+        $('paste').value = JSON.stringify([sample], null, 2);
+        parse();
+      };
+      $('paste').after(example);
+    }
+  }
+  function guide() {
+    return (
+      '请根据当天已提供的事实输出 SUNLIT CRM 3.1 ' +
+      (mode === 'new'
+        ? '新客户背调建档。只收录建议纳入且来源明确的客户，必须提供公司名称和来源依据，背调放 research。'
+        : '跟进导入。每次事件一行，kind 只能是 收到、已联系、草稿、内部。只有确认已发才用已联系，建议与待办记内部。客户线索用 country、contact、company 或 id。只提供本次变化。基本资料仅补空，newContact 填新联系人全名。research 或 strategy 要附 evidence。project 写原商机准确全名，stage、qty、annual、result、reason、ref 用于该项目，需求估算须标明来源。项目和客户总计划分行，同一对象只保留最终一组 action、next。暂停填 pauseUntil，恢复填 resume=是。单纯补充资料用内部，note留空。未确认不得标成交或失单。可选值 ' +
+          JSON.stringify(choices)) +
+      ' 只输出 JSON 数组。字段均为字符串，日期 YYYY-MM-DD，未知留空，勿猜公司或 ID，排除 V 及归属不明资料，建议下一步和日期。' +
+      Object.entries(fields)
+        .filter(
+          ([k]) =>
+            mode === 'follow' || (!Object.hasOwn(extra, k) && !['id', 'kind', 'note', 'project'].includes(k)),
+        )
+        .map(([k, v]) => k + '=' + v)
+        .join('，')
+    );
+  }
+  function parse() {
+    source = val('paste');
+    $('rows').innerHTML = '';
+    let x = JSON.parse(source.replace(/^```(?:json)?\s*|\s*```$/gi, ''));
+    if (!Array.isArray(x)) x = [x];
+    if (!x.length || x.length > 100) throw Error('每批 1–100 条');
+    rows = x.map((r) => {
+      if (
+        !r ||
+        typeof r !== 'object' ||
+        Array.isArray(r) ||
+        Object.keys(r).some((k) => !Object.hasOwn(fields, k) || typeof r[k] !== 'string')
+      )
+        throw Error('请按示例使用字符串字段，删除未知字段');
+      if (
+        mode === 'new' &&
+        Object.keys(r).some(
+          (k) => r[k] && (Object.hasOwn(extra, k) || ['kind', 'note', 'project', 'id'].includes(k)),
+        )
+      )
+        throw Error('请先用新增客户模板建档，业务变更请使用智能业务更新。');
+      let a = Object.fromEntries(Object.keys(fields).map((k) => [k, (r[k] || '').trim()]));
+      if (a.kind && !['收到', '已联系', '草稿', '内部'].includes(a.kind)) throw Error('请核实事件类型');
+      if (!a.kind) a.kind = '内部';
+      if (a.stage === '待报价') a.stage = '准备报价';
+      if (['高', '中', '低'].includes(a.intention))
+        a.intention = choices.intention.find((x) => x.startsWith(a.intention));
+      if (a.clientLevel)
+        a.clientLevel = choices.clientLevel.find((x) => x.startsWith(a.clientLevel)) || a.clientLevel;
+      return a;
+    });
+    reviewRevision = revision;
+    drawRows();
+  }
+  function drawRows() {
+    $('rows').innerHTML =
+      rows
+        .map((r, i) => {
+          const cs = candidates(r),
+            top = cs[0],
+            unique =
+              top && top.score >= 61 && !top.bad && active(top.c) && !cs.slice(1).some((x) => x.score >= 45),
+            isNew = mode === 'new';
+          const picks = cs.map((x) => x.c).concat(live().filter((c) => !cs.some((x) => x.c === c)));
+          return card(
+            '<label><input type="checkbox" id="ok' +
+              i +
+              '" ' +
+              (!isNew && unique ? 'checked' : '') +
+              '> 选入第 ' +
+              (i + 1) +
+              ' 条 · ' +
+              E([r.country, r.company, r.contact].join(' ')) +
+              '</label>' +
+              note(
+                cs
+                  .slice(0, 4)
+                  .map((x) => x.c.company + ' ' + x.why + (active(x.c) ? '' : '（已删除或公海）'))
+                  .join(' ｜ ') || '没有建议对象',
+                cs.length && (isNew || !unique) ? 'warn' : 'muted',
+              ) +
+              (isNew
+                ? ''
+                : '<select id="pick' +
+                  i +
+                  '"><option value="">请确认对应客户</option>' +
+                  picks
+                    .filter(active)
+                    .map(
+                      (c) =>
+                        '<option value="' +
+                        E(c.id) +
+                        '" ' +
+                        (unique && c === top.c ? 'selected' : '') +
+                        '>' +
+                        E(
+                          c.company +
+                            ' · ' +
+                            c.country +
+                            ' · ' +
+                            normalizeContacts(c)
+                              .map((p) => p.name)
+                              .join('/') +
+                            ' · ' +
+                            c.id,
+                        ) +
+                        '</option>',
+                    )
+                    .join('') +
+                  '</select>') +
+              grid(
+                (isNew
+                  ? 'company country contact email phone website source evidence industry productLine aliases keywords potential research strategy preferences date action next'
+                  : 'date kind note action next project'
+                )
+                  .split(' ')
+                  .map((k) =>
+                    k === 'kind'
+                      ? select(k + i, '事件性质', ['收到', '已联系', '草稿', '内部'], r.kind)
+                      : input(
+                          k + i,
+                          fields[k],
+                          r[k],
+                          ['research', 'note', 'strategy'].includes(k) ? 'area' : 'text',
+                        ),
+                  )
+                  .join(''),
+              ) +
+              (!isNew
+                ? extras(r, i)
+                : '<label><input type="checkbox" id="dup' + i + '"> 已核对相似项，确认是独立新公司</label>'),
+          );
+        })
+        .join('') +
+      button('全选', 'all') +
+      button('全部取消', 'none') +
+      (mode === 'follow' ? button('所选草稿确认已发', 'sent') : '') +
+      button('审核并保存所选', 'apply', '', 'primary') +
+      note('收到 / 已联系计入联系历史。内部 / 草稿只入内部记录。重复记录跳过，不会自动新增未匹配客户。');
+    if (mode === 'follow') {
+      $('rows').oninput = () => businessBatch();
+      businessBatch();
+    }
+    $('rows').scrollIntoView();
+  }
+  async function apply() {
+    if (reviewRevision !== revision || val('paste') !== source) throw Error('内容变化，请重新解析');
+    if (mode === 'follow') return businessBatch(true);
+    const next = structuredClone(clients),
+      summary = [],
+      plans = new Set();
+    let skip = 0;
+    rows.forEach((row, i) => {
+      if (!$('ok' + i).checked) return;
+      const r = { ...row },
+        fail = (t) => {
+          throw Error('第 ' + (i + 1) + ' 条 · ' + t);
+        };
+      for (let k of Object.keys(fields)) if ($(k + i)) r[k] = val(k + i);
+      if (!valid(r.date) || !valid(r.next) || r.date > today()) fail('请核对日期，发生日不能在未来');
+      if (mode === 'new') {
+        if (!r.company || !r.source || !r.evidence || ['V', '待核实', '未知'].includes(r.source))
+          fail('请填公司、来源和来源依据');
+        if (next.some((c) => compact(c.company) === compact(r.company)))
+          fail('已有同名客户，先核对公海、归档及本批次');
+        const dup = candidates(r);
+        if (dup.length && !$('dup' + i).checked)
+          fail(
+            '请核对相似项 ' +
+              dup
+                .slice(0, 4)
+                .map((x) => x.c.company)
+                .join('、'),
+          );
+        if (
+          next
+            .slice(clients.length)
+            .some(
+              (c) =>
+                (r.email && N(c.contacts[0]?.email) === N(r.email)) ||
+                (r.website && domain(c.website) === domain(r.website)) ||
+                (r.phone && c.contacts[0]?.phone === r.phone),
+            )
+        )
+          fail('本批次联系方式重复，请分开复核');
+        let {
+          company,
+          country,
+          industry,
+          productLine,
+          source: channel,
+          website,
+          aliases,
+          keywords,
+          potential,
+          preferences,
+        } = r;
+        next.push({
+          id: genId(),
+          company,
+          country,
+          industry,
+          productLine,
+          source: channel,
+          website,
+          aliases,
+          keywords,
+          potential,
+          preferences,
+          clientLevel: '基础⚪',
+          intention: '未知',
+          followHistory: [],
+          contacts: [{ name: r.contact, email: r.email, phone: r.phone, title: '' }],
+          nextAction: r.action,
+          nextFollowDate: r.next,
+          createdOn: today(),
+          status: '待开发',
+          researchLog: [
+            { date: r.date || today(), text: r.research, evidence: r.evidence, strategy: r.strategy },
+          ],
+        });
+        summary.push('建档 · ' + r.company);
+      }
+    });
+    if (!summary.length) throw Error('没有可导入项，重复 ' + skip + ' 条');
+    if (
+      confirm(
+        '确认以下 ' +
+          summary.length +
+          ' 条属于 SUNLIT 并保存？跳过重复 ' +
+          skip +
+          ' 条\n' +
+          summary.join('\n'),
+      )
+    )
+      await commit(next);
+  }
+  const specs = [
+    ['q', QUOTATION_BIN_ID, 'quotes', '报价'],
+    ['o', CUSTOMER_ORDER_BIN_ID, 'orders', '订单'],
+    ['p', '6a7af37ef5f4af5e29068975', 'orders', '采购'],
+    ['s', '6a7e7e28f5f4af5e291404fe', 'orders', '出货'],
+  ];
+  async function readBin(id, key, pwd) {
+    let headers = { 'X-CRM-Password': encodeURIComponent(currentPwd) };
+    if (pwd) headers['X-Finance-Password'] = encodeURIComponent(pwd);
+    const res = await fetch(WORKER_URL + '/bin/' + id + '/latest', {
+      headers,
+      cache: 'no-store',
+      signal: AbortSignal.timeout(18000),
+    });
+    if (!res.ok) throw Error('未能读取，请核对权限及网络');
+    const records = (await res.json()).record?.[key];
+    if (!Array.isArray(records)) throw Error('数据结构不符');
+    return records.filter((r) => !r.deleted);
+  }
+  let busy;
+  async function refresh(force = false) {
+    if (busy) return busy;
+    if (loaded && !force && Date.now() - loaded < 180000) return;
+    busy = (async () => {
+      let next = {},
+        bad = [];
+      await Promise.all(
+        specs.map(async ([k, id, key, label]) => {
+          try {
+            next[k] = await readBin(id, key);
+          } catch {
+            bad.push(label);
+            next[k] = [];
+          }
+        }),
+      );
+      data = next;
+      errors = bad;
+      loaded = Date.now();
+      quotationCache = bad.includes('报价') ? null : next.q;
+      customerOrderCache = bad.includes('订单')
+        ? null
+        : { orders: next.o, customers: customerOrderCache?.customers || [] };
+    })();
+    try {
+      await busy;
+    } finally {
+      busy = null;
+    }
+  }
+  function stamp() {
+    return (
+      note(
+        '单据读取于 ' +
+          new Date(loaded).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' }) +
+          ' · 同名或未关联单据不计入汇总',
+      ) +
+      button('刷新单据', 'refresh') +
+      (errors.length ? note(errors.join('、') + ' 未读取，相关数据未知，汇总不完整。', 'warn') : '')
+    );
+  }
+  let nameMap, idMap;
+  function indexClients() {
+    nameMap = new Map();
+    idMap = new Map();
+    for (const c of clients) {
+      idMap.set(String(c.id), c);
+      for (let name of [
+        c.company,
+        c.linkedCustomerCompany,
+        ...String(c.billingNames || '').split(/[;；\n]/),
+      ]) {
+        const k = N(name);
+        if (!k) continue;
+        nameMap.set(k, nameMap.has(k) && nameMap.get(k) !== c ? null : c);
+      }
+    }
+  }
+  function owner(r) {
+    if (!nameMap) indexClients();
+    let id = r.customerId || r.crmId;
+    return id ? idMap.get(String(id)) : nameMap.get(N(r.customerCompany));
+  }
+  function linked(c) {
+    const q = data.q.filter((x) => owner(x) === c),
+      o = data.o.filter((x) => owner(x) === c),
+      s = data.s.filter((x) => owner(x) === c);
+    const ids = o
+      .map((x) => x.orderNo)
+      .filter((id) => id && data.o.filter((r) => r.orderNo === id).length === 1);
+    const po = s.flatMap((x) => arr(x.items).map((i) => i.source)).filter(Boolean);
+    const p = data.p.flatMap((x) => {
+      const items = arr(x.items).filter((i) => ids.includes(i.customerOrderNo));
+      const via = po.includes('采购单' + x.orderNo),
+        manual = String(c.poRefs || '')
+          .split(/[,，;；\n]/)
+          .map((a) => a.trim())
+          .includes(x.orderNo);
+      if (!items.length && !via && !manual) return [];
+      return [
+        {
+          ...x,
+          items: items.length ? items : manual ? x.items : [],
+          via: items.length ? '订单明细' : manual ? '手动指定整单' : '出货来源，仅展示单号与供应商',
+        },
+      ];
+    });
+    return { q, o, p, s, ids };
+  }
+  function amount(r) {
+    if (!arr(r.items).length) return null;
+    let value = 0;
+    for (let i of r.items) {
+      const n =
+        String(i.amount ?? '').trim() !== ''
+          ? Number(i.amount)
+          : String(i.qty ?? '').trim() && String(i.price ?? '').trim()
+            ? Number(i.qty) * Number(i.price)
+            : NaN;
+      if (!Number.isFinite(n)) return null;
+      value += n;
+    }
+    return value;
+  }
+  function totals(rows) {
+    let t = Object.create(null),
+      unknown = 0;
+    for (let r of rows) {
+      const x = amount(r),
+        cur = r.currency;
+      if (x === null || !cur) {
+        unknown++;
+        continue;
+      }
+      t[cur] = (t[cur] || 0) + x;
+    }
+    return (
+      (Object.entries(t)
+        .map(([k, v]) => k + ' ' + v.toFixed(2))
+        .join(' · ') || '—') + (unknown ? '（' + unknown + ' 单待核）' : '')
+    );
+  }
+  function docs(rows, k) {
+    return list(
+      rows
+        .slice()
+        .reverse()
+        .map((r) =>
+          card(
+            '<b>' +
+              E(
+                [
+                  r.quoteDate || r.shipDate || r.orderDate,
+                  r.orderNo || r.quoteNo,
+                  r.supplierCompany,
+                  r.via,
+                  r.currency,
+                ]
+                  .filter(Boolean)
+                  .join(' · '),
+              ) +
+              '</b>' +
+              note(
+                k === 'q'
+                  ? E((r.expires&&r.expires<new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Shanghai'})&&!['已成交','未成交'].includes(r.stage)?'已过期':r.stage||'已制报价，不代表已发送')+(r.previous?' · 修订自 '+r.previous:'')+(r.pumpSeries?' · '+r.pumpSeries:''))
+                  : k === 's'
+                    ? '出货单日期，不代表已实际寄出'
+                    : [
+                        r.completed ? '已标完成' : '未标完成',
+                        r.paid ? '已标付款' : '付款待核',
+                        r.deliveryDate ? '交期 ' + r.deliveryDate : '',
+                      ].join(' · '),
+              ) +
+              arr(r.items)
+                .map((i) =>
+                  note(
+                    [i.name, i.size, '数量 ' + (i.qty ?? '—'), '单价 ' + (i.price || '待核'), i.source]
+                      .filter(Boolean)
+                      .join(' · '),
+                    '',
+                  ),
+                )
+                .join(''),
+          ),
+        ),
+    );
+  }
+  function money(c, d) {
+    if (finance === null)
+      return (
+        note('仅本次查看，关闭档案或切换标签后清除。') +
+        input('fp', '财务独立密码', '', 'password') +
+        button('读取财务', 'fin')
+      );
+    let f = finance.filter((x) =>
+      x.linkedOrderNo
+        ? d.ids.includes(x.linkedOrderNo) && (!x.customerCompany || owner(x) === c)
+        : owner(x) === c,
+    );
+    let profits = [],
+      missing = 0;
+    const lines = f.map((x) => {
+      let n = (v) => (v == null || String(v).trim() === '' ? NaN : Number(v)),
+        p = n(x.profitOverride);
+      if (!Number.isFinite(p))
+        p =
+          (n(x.settlementAmount) - n(x.procurementCost) - n(x.freight) - n(x.otherFee)) /
+          (x.isPartnerOrder ? 2 : 1);
+      if (Number.isFinite(p)) profits.push(p);
+      else missing++;
+      return card(
+        E([x.date, x.linkedOrderNo || '手工记录', x.product].join(' · ')) +
+          note(
+            '订单 ' +
+              (x.currency || '币种待核') +
+              ' ' +
+              (x.orderAmount ?? '—') +
+              ' · 收款字段 ' +
+              (String(x.paymentReceived ?? '') || '待核') +
+              ' · 结汇 CNY ' +
+              (x.settlementAmount || '待核') +
+              ' · 采购成本 ' +
+              (x.procurementCost || '待核') +
+              ' · 利润 ' +
+              (Number.isFinite(p) ? p.toFixed(2) : '待核'),
+          ),
+      );
+    });
+    return (
+      note(
+        '可核算利润 CNY ' +
+          (profits.length ? profits.reduce((a, b) => a + b, 0).toFixed(2) : '—') +
+          ' · 缺项 ' +
+          missing +
+          ' 笔。空费用不按零处理；收款字段不等同银行到账凭证。',
+      ) + list(lines)
+    );
+  }
+  const tabs = ['概览', '跟进', '背调', '商机', '报价', '订单', '采购', '出货', '财务', 'AI 交接'];
+  function profile(c, d) {
+    return (
+      card(
+        '<b>' +
+          E([c.country, c.clientLevel, c.intention, c.source].join(' · ')) +
+          '</b>' +
+          note(
+            'ID ' +
+              c.id +
+              ' · ' +
+              normalizeContacts(c)
+                .map((p) => p.name)
+                .join(' / '),
+          ) +
+          note('销售订单金额（按单据，非回款） ' + totals(d.o)) +
+          grid(
+            input('aliases', '别名（逗号分隔）', c.aliases) +
+              input('keywords', '关键词', c.keywords) +
+              select('potential', '潜力', ['待评估', '高', '中', '低'], c.potential) +
+              select('status', '状态', roles, c.status) +
+              input('pauseUntil', '暂停至（当天恢复）', c.pauseUntil, 'date') +
+              input('cycle', '复购周期（天，可留空自动估计）', c.cycle, 'number') +
+              input('nextAction', '下一步', c.nextAction) +
+              input('nextFollowDate', '下次跟进', c.nextFollowDate, 'date') +
+              input('billingNames', '其他单据公司全称（分号分隔）', c.billingNames) +
+              input('poRefs', '核实属于本客户的整张采购单号（逗号分隔）', c.poRefs),
+          ) +
+          input('preferences', '长期偏好及注意事项', c.preferences, 'area') +
+          button('保存档案', 'profile', '', 'primary') +
+          button('编辑基本资料', 'edit'),
+      ) +
+      card(
+        '<b>业务动态 · 不计入联系次数</b>' +
+          list(
+            ['q', 'o', 'p', 's']
+              .flatMap((k, i) =>
+                d[k].map((x) => ({
+                  date: x.quoteDate || x.shipDate || x.orderDate,
+                  text: ['报价单', '销售单', '采购单', '出货单'][i] + ' ' + (x.quoteNo || x.orderNo),
+                })),
+              )
+              .sort(byDate)
+              .reverse()
+              .slice(0, 12)
+              .map((x) => note(x.date + ' · ' + x.text)),
+          ),
+      )
+    );
+  }
+  function events(c) {
+    return list(
+      [...hist(c), ...arr(c.internal)]
+        .sort(byDate)
+        .reverse()
+        .map((f) =>
+          card(
+            '<b>' +
+              E([f.date, f.kind || '跟进', f.project].filter(Boolean).join(' · ')) +
+              '</b>' +
+              note(f.note, ''),
+          ),
+        ),
+    );
+  }
+  function research(c) {
+    return (
+      card(
+        input('res', '新增背调', '', 'area') +
+          input('proof', '来源 / 链接') +
+          input('strategy', '开发策略') +
+          button('追加背调', 'research'),
+      ) +
+      list(
+        arr(c.researchLog)
+          .slice()
+          .reverse()
+          .map((r) => card(E(r.date) + note(r.text, '') + note([r.evidence, r.strategy].join('\n')))),
+      )
+    );
+  }
+  function deal(c, i = -1) {
+    const p = arr(c.projects)[i] || {};
+    show(
+      '商机 · ' + c.company,
+      card(
+        grid(
+          input('title3', '项目名称', p.title) +
+            select('stage', '阶段', stages, p.stage) +
+            input('dAction', '独立下一步', p.action) +
+            input('dDate', '跟进日', p.date, 'date') +
+            select('reason', '失单原因', lost, p.reason) +
+            input('ref', '报价或订单号', p.ref) +
+            input('qty31', '本次数量', p.qty) +
+            input('annual31', '年需求及来源', p.annual) +
+            input('result31', '成交或失单说明', p.result),
+        ) +
+          button('保存商机', 'dealSave', i, 'primary') +
+          button('返回', 'tab', '商机'),
+      ),
+    );
+  }
+  function projects(c) {
+    return (
+      button('新增商机', 'deal', -1) +
+      list(
+        arr(c.projects).map((p, i) =>
+          card(
+            E(
+              [
+                p.title,
+                p.stage,
+                p.qty ? '本次 ' + p.qty : '',
+                p.annual ? '年需求 ' + p.annual : '',
+                p.result,
+                p.ref,
+                p.date,
+                p.action,
+                p.stage === '失单' ? p.reason : '',
+              ]
+                .filter(Boolean)
+                .join(' · '),
+            ) + button('编辑', 'deal', i),
+          ),
+        ),
+      )
+    );
+  }
+  function hand(c, d) {
+    const text = [
+      '内部交接 · ' + today(),
+      [c.company, c.country, c.status, c.potential, c.intention].join(' / '),
+      '注意 ' + (c.preferences || '无'),
+      ...arr(c.researchLog).map((x) => '背调 ' + x.date + ' ' + x.text + ' ' + x.strategy),
+      ...[...hist(c), ...arr(c.internal)]
+        .sort(byDate)
+        .slice(-12)
+        .map((f) => [f.date, f.kind || '跟进', f.note].join(' ')),
+      ...arr(c.projects).map((p) =>
+        [p.title, p.stage, p.qty, p.annual, p.result, p.action, p.date].join(' '),
+      ),
+      '客户潜力及意向 ' + [c.potential, c.intention].join(' / '),
+      '报价 ' + d.q.map((r) => r.quoteNo).join('、'),
+      '销售订单 ' + d.o.map((r) => r.orderNo).join('、'),
+      '待办 ' + [c.nextFollowDate, c.nextAction].join(' '),
+      errors.length ? '缺少 ' + errors.join('、') : '',
+    ].join('\n');
+    return (
+      note('请先检查自由文本中的敏感内容。默认不附财务、采购成本、电话和邮箱字段，不自动发送。') +
+      '<textarea style="min-height:310px" id="handoff">' +
+      E(text) +
+      '</textarea>' +
+      button('复制交接内容', 'copy')
+    );
+  }
+  function draw(c, t) {
+    current = c.id;
+    tab = t;
+    const d = linked(c);
+    const content = [
+      () => profile(c, d),
+      () => events(c),
+      () => research(c),
+      () => projects(c),
+      () => docs(d.q, 'q'),
+      () => docs(d.o, 'o'),
+      () => docs(d.p, 'p'),
+      () => docs(d.s, 's'),
+      () => money(c, d),
+      () => hand(c, d),
+    ][tabs.indexOf(t)]();
+    show(
+      c.company + ' · 360°',
+      tabs.map((x) => button(x, 'tab', x, x === t ? 'on' : '')).join('') +
+        stamp() +
+        (c.preferences ? note(c.preferences, 'warn') : '') +
+        content,
+    );
+  }
+  async function open(id, t = '概览') {
+    if ($('formPanel').style.display === 'block') {
+      alert('请先保存或取消正在编辑的客户');
+      return;
+    }
+    finance = null;
+    let c = get(id);
+    if (!c) return;
+    show(c.company, note('正在读取单据…'));
+    let n = version;
+    await refresh();
+    if (n === version && box.open) draw(c, t);
+  }
+  function line(c, text) {
+    return (
+      '<div class="row"><span><b>' +
+      E(c.company) +
+      '</b><br>' +
+      E(text) +
+      '</span>' +
+      button('查看档案', 'open', c.id) +
+      '</div>'
+    );
+  }
+  function tasks() {
+    let jobs = [];
+    for (let c of live()) {
+      const d = linked(c),
+        pause = c.status === '停止联系' || c.pauseUntil > today();
+      function add(date, text, urgent = false, inside = false) {
+        if (!valid(date) || !date || date > today() || (pause && !inside)) return;
+        jobs.push({ c, date, text: (pause ? '仅内部核对 · ' : '') + text, urgent });
+      }
+      add(c.nextFollowDate, c.nextAction || c.status || '跟进', /投诉|催款|紧急|逾期/.test(c.nextAction));
+      for (let p of arr(c.projects))
+        if (!['成交', '失单', '暂停'].includes(p.stage))
+          add(p.date, p.title + ' · ' + (p.action || p.stage), /投诉|紧急/.test(p.action));
+      for (let o of d.o) {
+        if (!o.completed)
+          add(
+            o.deliveryDate && valid(o.deliveryDate) ? day(o.deliveryDate, -2) : '',
+            o.orderNo + ' 交期 ' + o.deliveryDate,
+            true,
+            true,
+          );
+        if (!o.paid && o.deliveryDate)
+          add(o.deliveryDate, o.orderNo + ' 核对回款状态，非逾期判定', true, true);
+      }
+      for (let p of d.p)
+        if (!p.completed) add(p.followUpDate || p.deliveryDate, p.orderNo + ' 采购进度待核', true, true);
+      const last = hist(c).at(-1)?.date || '',
+        q = d.q
+          .map((x) => x.quoteDate)
+          .filter(valid)
+          .sort()
+          .at(-1);
+      if (q && q > last && !c.nextFollowDate && !d.o.some((o) => o.orderDate >= q))
+        add(day(q, 4), '核实报价是否发出及反馈');
+      const dates = [
+        ...new Set(
+          d.o
+            .filter((o) => o.completed)
+            .map((o) => o.orderDate)
+            .filter((x) => x && valid(x)),
+        ),
+      ].sort();
+      let cycle =
+        +c.cycle ||
+        (dates.length >= 3
+          ? Math.round((Date.parse(dates.at(-1)) - Date.parse(dates[0])) / 86400000 / (dates.length - 1))
+          : 0);
+      if (!c.nextFollowDate && cycle > 0 && dates.length && (!last || last <= dates.at(-1)))
+        add(day(dates.at(-1), Math.max(1, cycle - 7)), '按 ' + cycle + ' 天周期核对复购需求');
+      if (
+        !c.nextFollowDate &&
+        last &&
+        valid(last) &&
+        (/金牌|钻石/.test(c.clientLevel) || c.potential === '高')
+      )
+        add(day(last, 35), '高潜客户 · 核对是否适合激活');
+    }
+    let grouped = new Map();
+    for (let j of jobs.sort((a, b) => Number(b.urgent) - Number(a.urgent) || byDate(a, b))) {
+      let group = grouped.get(j.c.id) || { c: j.c, urgent: j.urgent, text: [] };
+      group.text.push(j.date + ' ' + j.text);
+      grouped.set(j.c.id, group);
+    }
+    let a = [...grouped.values()],
+      u = a.filter((x) => x.urgent),
+      n = a.filter((x) => !x.urgent);
+    const lines = (x) => list(x.map((r) => line(r.c, r.text.join(' ｜ '))));
+    return (
+      
+      card('<b>优先核对 · ' + u.length + '</b>' + lines(u)) +
+      card('<b>今日重点 · ' + Math.min(n.length, 10) + '</b>' + lines(n.slice(0, 10))) +
+      (n.length > 10
+        ? '<details><summary>其余 ' + (n.length - 10) + ' 家</summary>' + lines(n.slice(10)) + '</details>'
+        : '')
+    );
+  }
+  function stats() {
+    let a = live(),
+      map = new Map(),
+      reasons = new Map(),
+      ps = a.flatMap((c) => arr(c.projects)),
+      won = ps.filter((p) => p.stage === '成交').length,
+      fail = ps.filter((p) => p.stage === '失单');
+    for (let p of fail) reasons.set(p.reason || '未知', (reasons.get(p.reason || '未知') || 0) + 1);
+    const ratio = (x, y) => (y ? ((x * 100) / y).toFixed(1) + '%' : '—');
+    let ranks = a.map((c) => {
+      let d = linked(c),
+        k = c.source || '待核实',
+        x = map.get(k) || { n: 0, q: 0, o: 0 };
+      x.n++;
+      x.q += +!!d.q.length;
+      x.o += +d.o.some((r) => r.completed);
+      map.set(k, x);
+      return { c, d };
+    });
+    return (
+      
+      grid(
+        [
+          ['在管客户', a.length],
+          ['商机成交率', ratio(won, won + fail.length)],
+          ['已成交', won],
+          ['失单', fail.length],
+        ]
+          .map(([k, v]) => card(k + '<b class="number">' + v + '</b>'))
+          .join(''),
+      ) +
+      card(
+        '<b>渠道 · 客户 / 有报价单 / 有完成订单 / 完成订单客户占比</b>' +
+          [...map]
+            .map(([k, x]) =>
+              note(
+                k +
+                  '　' +
+                  x.n +
+                  ' / ' +
+                  (errors.includes('报价') ? '未知' : x.q) +
+                  ' / ' +
+                  (errors.includes('订单') ? '未知' : x.o + ' / ' + ratio(x.o, x.n)),
+              ),
+            )
+            .join(''),
+      ) +
+      card('<b>失单原因</b>' + list([...reasons].map(([k, n]) => note(k + ' ' + n)))) +
+      card(
+        '<b>客户贡献</b>' +
+          (errors.includes('订单')
+            ? note('订单未读取')
+            : list(
+                ranks
+                  .filter((x) => x.d.o.some((r) => r.completed))
+                  .map((x) => line(x.c, totals(x.d.o.filter((r) => r.completed)))),
+              )),
+      ) +
+      card(
+        '<b>需核对的公司抬头</b>' +
+          list(
+            [
+              ...new Set(
+                [...data.o, ...data.q, ...data.s]
+                  .filter((r) => !owner(r))
+                  .map((r) => r.customerCompany || '缺少公司名称'),
+              ),
+            ].map((x) => note(x)),
+          ),
+      )
+    );
+  }
+  async function board(k) {
+    current = '';
+    tab = k;
+    show('SUNLIT', note('正在核对业务数据…'));
+    let v = version;
+    await refresh();
+    if (v !== version || !box.open) return;
+    show(k === 'desk' ? '今日工作台 · ' + today() : '经营分析', stamp() + (k === 'desk' ? tasks() : stats()));
+  }
+  async function copy(t) {
+    try {
+      await navigator.clipboard.writeText(t);
+      alert('已复制');
+    } catch {
+      show('按 Ctrl+C 复制', input('manual', '复制内容', t, 'area'));
+      $('manual').select();
+    }
+  }
+  async function act(e) {
+    const b = e.target.closest('button[data-act]');
+    if (!b) return;
+    const k = b.dataset.act,
+      a = b.dataset.arg,
+      c = get(current);
+    if (
+      dirty &&
+      ['close', 'open', 'tab', 'deal', 'edit', 'refresh'].includes(k) &&
+      !confirm('放弃未保存编辑？')
+    )
+      return;
+    if (
+      ['new', 'follow', 'open', 'desk', 'stats', 'find', 'backup', 'deals'].includes(k) &&
+      !box.open &&
+      $('formPanel').style.display === 'block'
+    ) {
+      alert('请先保存或取消正在编辑的客户');
+      return;
+    }
+    if (k === 'logout') return (parent===window?location.reload():parent.postMessage({type:'lock10'},'https://ivydeng1987.github.io'));
+    if (k === 'close') return close();
+    if (k === 'open') return open(a);
+    if (k === 'tab') return open(current, a);
+    if (k === 'refresh') {
+      let n = version;
+      await refresh(true);
+      if (n === version) return current ? open(current, tab) : board(tab);
+      return;
+    }
+    if (k === 'edit') {
+      close();
+      return window.editClient(current);
+    }
+    if (k === 'new' || k === 'follow') return start(k);
+    if (k === 'parse') return parse();
+    if (k === 'prompt') return copy(guide());
+    if (k === 'apply') return apply();
+    if (k === 'copy') return copy(val('handoff'));
+    if (k === 'backup') return backup();
+    if(k==='daily06')return parent.postMessage({type:'daily06'},'https://ivydeng1987.github.io'); if (k === 'download') return download(a);
+    if (k === 'review') return review(localStorage.getItem(sKey + a));
+    if (k === 'restore') {
+      if (snapshot && prompt('确认用已核对的快照替换 CRM 客户库，请输入 恢复') === '恢复')
+        await commit(snapshot);
+      return;
+    }
+    if (k === 'all' || k === 'none') {
+      rows.forEach((r, i) => ($('ok' + i).checked = k === 'all'));
+      if (mode === 'follow') businessBatch();
+      return;
+    }
+    if (k === 'sent') {
+      if (confirm('确认选中的草稿均已实际发出？'))
+        rows.forEach((r, i) => {
+          if ($('ok' + i).checked && val('kind' + i) === '草稿') $('kind' + i).value = '已联系';
+        });
+      if (mode === 'follow') businessBatch();
+      return;
+    }
+    if (k === 'desk' || k === 'stats') return board(k);
+    if (k === 'find') {
+      show('客户管理', input('who', '姓名、国家、产品或别名') + '<div id="matches"></div>');
+      const filter = () => {
+        $('matches').innerHTML = list(
+          live()
+            .filter(
+              (x) =>
+                match(x, val('who')) ||
+                normalizeContacts(x).some((p) =>
+                  N(p.name)
+                    .split(' ')
+                    .some((n) => near(n, N(val('who')))),
+                ),
+            )
+            .map((x) =>
+              line(
+                x,
+                [
+                  x.country,
+                  normalizeContacts(x)
+                    .map((p) => p.name)
+                    .join(' / '),
+                  x.aliases,
+                ].join(' · '),
+              ),
+            ),
+        );
+      };
+      $('who').oninput = () => {
+        dirty = false;
+        filter();
+      };
+      filter();
+      return;
+    }
+    if (k === 'deals')
+      return show(
+        '商机管理',
+        
+          list(
+            live()
+              .flatMap((x) => arr(x.projects).map((p) => ({ x, p })))
+              .sort((a, b) => byDate(a.p, b.p))
+              .map(({ x, p }) => line(x, [p.title, p.stage, p.date, p.action].join(' · '))),
+          ) +
+          button('选择客户', 'find'),
+      );
+    if (k === 'deal') return deal(c, +a);
+    if (k === 'fin') {
+      dirty = false;
+      let n = version,
+        pwd = $('fp').value;
+      $('fp').value = '';
+      let f = await readBin('6aaf8acbffd5d160531b6669', 'financeOrders', pwd);
+      if (n === version && box.open) {
+        finance = f;
+        draw(c, '财务');
+      }
+      return;
+    }
+    const next = structuredClone(clients),
+      x = next.find((y) => y.id === current);
+    if (k === 'profile') {
+      for (let f of [
+        'aliases',
+        'keywords',
+        'billingNames',
+        'poRefs',
+        'cycle',
+        'status',
+        'pauseUntil',
+        'preferences',
+        'potential',
+        'nextAction',
+        'nextFollowDate',
+      ])
+        x[f] = val(f);
+      if (x.cycle && (!Number.isInteger(+x.cycle) || +x.cycle < 1 || +x.cycle > 3650))
+        throw Error('周期请输入1到3650的整数');
+    } else if (k === 'research') {
+      if (!val('res') || !val('proof')) throw Error('请填背调内容和依据');
+      (x.researchLog ??= []).push({
+        date: today(),
+        text: val('res'),
+        evidence: val('proof'),
+        strategy: val('strategy'),
+      });
+    } else if (k === 'dealSave') {
+      let ps = (x.projects ??= []),
+        title = val('title3');
+      if (!title || ps.some((p, i) => N(p.title) === N(title) && i !== +a))
+        throw Error('请填写不重复的商机名称');
+      const p = {
+        ...ps[a],
+        qty: val('qty31'),
+        annual: val('annual31'),
+        result: val('result31'),
+        id: ps[a]?.id || genId(),
+        title,
+        stage: val('stage'),
+        date: val('dDate'),
+        reason: val('reason'),
+        action: val('dAction'),
+        ref: val('ref'),
+      };
+      if (+a < 0) ps.push(p);
+      else ps[+a] = p;
+    } else return;
+    await commit(next);
+  }
+  for (let el of [box, $('vbar'),$('crmHead')])
+    el.addEventListener('click', (e) =>
+      act(e).catch((err) =>
+        alert(err instanceof SyntaxError ? '请粘贴完整 JSON，检查标点和引号。' : err.message),
+      ),
+    );
+  return { indexClients, owner, ready, option, esc: E, match, open, stage, saved, conflict };
+})();
+</script><script>(()=>{if(parent===window)return;function check(){try{parent.postMessage({type:'sunlit9',i:0,pending:!!localStorage.getItem('sunlit3.69ca405a36566621a85fc22b.draft')},'https://ivydeng1987.github.io')}catch{}}check();setInterval(check,4000)})()</script><style>
+@media screen{
+body,button,input,select,textarea,table{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Microsoft YaHei UI",sans-serif!important;letter-spacing:normal}
+body{font-size:14px!important;color:#30404e;background-color:#f5f7f9}
+body button,body input,body textarea,body select,body td,body th,.btn{font-size:13px!important;line-height:1.5;font-weight:400}
+body h1{font-size:20px!important;font-weight:600!important}body h2{font-size:17px!important;font-weight:600!important}body h3{font-size:15px!important;font-weight:600!important}
+body button,.btn,input,select,textarea{border-radius:7px!important;box-shadow:none}
+body label,body th,body b{font-weight:500}
+#checkOld10{margin:8px 12px;padding:6px 12px;font-size:13px;border:1px solid #d9e2e8;background:#fff;color:#37505e}
+#old10{border:0;border-radius:14px;color:#30404e;max-width:90vw;width:680px;padding:24px}
+#old10 pre{max-height:50vh;white-space:pre-wrap;font:13px/1.7 system-ui;overflow:auto}
+#old10::backdrop{background:#18334b66}
+}
+</style>
+<script>
+(()=>{
+const i=0,origin='https://ivydeng1987.github.io',embedded=parent!==window,notify=type=>{if(embedded)parent.postMessage({type},origin)};
+let first=true,activity=Date.now();
+for(let k of ['pointerdown','keydown','wheel','touchstart'])document.addEventListener(k,e=>{if(e.isTrusted){activity=Date.now();notify('active10')}},{passive:true});
+setInterval(()=>{if(Date.now()-activity>=900000&&!embedded&&document.getElementById('mainApp')?.getClientRects().length){document.body.replaceChildren();(parent===window?location.reload():parent.postMessage({type:'lock10'},'https://ivydeng1987.github.io'))}},10000);
+if(i<5&&embedded){
+ window.addEventListener('message',e=>{
+ if(e.source!==parent||e.origin!==origin||e.data?.type!=='ticket10'||i!==e.data.i||!/^sl10\./.test(e.data.t))return;
+ if(!first){if(currentPwd.startsWith('sl10.'))currentPwd=e.data.t;return}
+ first=false;
+ let field=document.getElementById('passwordInput'),button=document.getElementById('unlockBtn');
+ if(!field||!button||button.disabled)return;
+ field.value=e.data.t;button.click();field.value=''
+ });
+ notify('hello10')
+}
+})();
+</script>
+<script>
+(()=>{
+const i=0,app=document.getElementById(i===0?'mainApp':i===5?'app':'mainContent'),b=document.createElement('button');
+b.id='checkOld10';b.textContent='核对旧数据';app.prepend(b);
+const legacy=['crm_backup','quotation_system_v1','customer_order_data','procurement_orders_v2','shipment_orders_v3'],main=['clients','quotes','orders','orders','orders','financeOrders'][i],key=['id','quoteNo','orderNo','orderNo','orderNo','id'][i];
+let saved,problem='';
+try{if(i!==5)saved=localStorage.getItem(legacy[i])}catch{problem='浏览器未允许读取缓存'}
+function canonical(o){if(Array.isArray(o))return o.map(canonical);if(o&&typeof o==='object')return Object.fromEntries(Object.keys(o).sort().map(k=>[k,canonical(o[k])]));return o}
+b.onclick=async()=>{
+ b.disabled=true;
+ try{
+ let data=await (async()=>{const res=await fetch(WORKER_URL+'/bin/'+BIN_ID+'/latest',{headers:{'X-CRM-Password':encodeURIComponent(currentPwd)}});if(!res.ok)throw Error('请重新登录');return (await res.json()).record})(),local=saved?JSON.parse(saved):null;if(Array.isArray(local))local={clients:local};
+ let text=['云端 · '+main+' 共 '+data[main].length+' 条（含历史删除标记）'];
+ if(!local)text.push(problem||(i===5?'旧财务使用云端账本，历史 Excel 需另行核对。':'当前浏览器未找到旧版缓存，无法据此断定已全部同步。'));
+ else for(let [k,a] of Object.entries(local)){
+ if(!Array.isArray(a))continue;let map=new Map((data[k]||[]).map(t=>[k===main?String(t[key]):JSON.stringify(canonical(t)),t])),missing=[],diff=[];
+ for(let o of a){let id=k===main?String(o[key]):JSON.stringify(canonical(o)),other=map.get(id);
+ let name=o?.company||o?.customerCompany||o?.supplierCompany||o?.name||'';
+ if(!other||id==='undefined')missing.push(k===main?id+' '+name:name||'资料项');else if(JSON.stringify(canonical(other))!==JSON.stringify(canonical(o)))diff.push(id+' '+name)}
+ text.push(k+'　本机 '+a.length+' / 云端 '+(data[k]?.length??'未知')+' / 未匹配 '+missing.length+' / 内容不同 '+diff.length,...missing.map(t=>'未匹配　'+t),...diff.map(t=>'需核对　'+t))
+ }
+ let dlg=document.createElement('dialog');dlg.id='old10';dlg.innerHTML='<h3>历史数据核对</h3><pre></pre><button>导出核对副本</button> <button>关闭</button>';app.append(dlg);dlg.querySelector('pre').textContent=text.join('\n');
+ dlg.querySelector('button').onclick=()=>{let link=document.createElement('a');link.download='SUNLIT-check-'+i+'.json';let url=URL.createObjectURL(new Blob([JSON.stringify({local,cloud:data,report:text})],{type:'application/json'}));link.href=url;link.click();setTimeout(()=>URL.revokeObjectURL(url),3000)};
+ dlg.lastChild.onclick=()=>dlg.close();dlg.onclose=()=>dlg.remove();dlg.showModal()
+ }catch(e){alert('核对失败，未写入任何记录。'+e.message)}finally{b.disabled=false}
+}
+})();
+</script>
 </body>
 </html>
+<style>
+@media screen{
+body{--accent11:#6855c7;--soft11:#f0edff;--ink11:#282b40;background:#f6f7fb!important;color:var(--ink11)!important;font:14px/1.55 "Segoe UI","Microsoft YaHei UI",sans-serif!important}
+body[data-mode="1"]{--accent11:#242432;--soft11:#e6f6f1}
+body[data-mode="2"]{--accent11:#235e58;--soft11:#dcf8ea}
+body .container,body #mainContent{background:transparent!important;box-shadow:none!important;max-width:1650px!important;padding:12px 18px!important;margin:0 auto!important}
+body .card,body .form-card,body .panel,body .section,body .stat-card,body .summary-card,body .form-section,body .filter-section,body .table-container{border-radius:16px!important;border:1px solid #e9eaf1!important;box-shadow:none!important;background:white!important}
+body .header,body header,body .topbar{background:white!important;color:#212137!important;border-radius:15px!important;box-shadow:none!important;border:1px solid #eaebf2!important;padding:15px!important}
+body .header h1,body header h1,body .header .title,body header b{color:#28283d!important;font-size:18px!important;letter-spacing:0}
+body button:not(.del-row):not(.danger):not(.close):not(.btn-danger),body .btn:not(.btn-danger){background:white!important;color:#474762!important;border:1px solid #e1e3ed!important;font-size:13px!important;font-weight:450!important;border-radius:9px!important;box-shadow:none!important;padding:7px 12px!important}
+body button.btn-primary,body button.main,body button.primary,body button.active,body #pumpBar button.solid10,body button#commitP,body .qbar button[onclick="V4.ai()"],body .qbar button[onclick="Q.preview()"],body button:not(:disabled):hover,body .series-tab.active{background:var(--accent11)!important;color:white!important;border-color:transparent!important}
+body input:not([type=checkbox]):not([type=radio]),body textarea,body select{border:1px solid #e1e3ed!important;box-shadow:none!important;border-radius:8px!important;font-size:13px!important;color:#2b3041}
+body input:focus,body textarea:focus{outline:2px solid #bdb4ff!important}body .form-group>label,body label{font-size:13px!important;color:#565c6f!important}
+body thead th{background:#f1f2f8!important;color:#54596e!important;font-size:12px!important;font-weight:500!important}
+body .qbar,body.p10 .qbar{background:#f7f7fc!important;border:1px solid #e7e7f2!important;border-radius:15px!important;padding:16px!important;line-height:2.65!important}
+body .qbar>div:has(#stage4),body .qbar>div:has(#qKind){display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-bottom:8px}
+body .qbar input,body .qbar select{padding:6px 9px!important;margin:0!important}body .qbar summary{color:#55566d;padding:0 10px;font-weight:400!important}
+body .qbar>details[open]{display:block!important;background:white;padding:10px;border-radius:12px}
+body #pumpBar .line10{background:linear-gradient(108deg,var(--soft11),#e6f7f3)!important;padding:13px 16px}
+body #pumpBar .group10{border:1px solid #e8e9f2!important;border-radius:14px!important}
+body #pumpBar{line-height:1.55!important;border-color:#e7e8f1!important;border-radius:14px!important}
+body #pumpBar .plans10{padding:16px!important}
+body #pumpBar .push10{font-size:14px;font-weight:500}body #pumpBar .plans10 label{font-size:12px!important}
+#qRule,#qCount:empty,#qTotal:empty,#net4:empty,body.p10 #qTotal,#mainContent>.qbar:first-child,#mainApp>div:has(>label>#mockFail){display:none!important}
+#qTotal{font-size:14px;color:#383951;font-weight:500;line-height:2}#qCount{color:#a45323;padding-left:10px}
+#itemsTable td .risk4{font-size:12px;width:105px!important}
+}
+</style>
+<style>
+@media screen{
+#mainContent .qbar button[onclick="V4.ai()"],#mainContent .qbar button[onclick="Q.preview()"],#mainContent button.btn-primary,#mainContent button.main,#mainContent button.primary,#mainContent .qbar button:hover,#mainContent button#commitP,#app button.main{background:var(--accent11)!important;color:white!important;border-color:transparent!important}
+#mainContent #pumpBar .group10 .plans10 input{margin-top:5px}
+#mainContent .qbar #qTotal{margin:8px 0}
+}
+</style>
+<style>#mainApp .header .title h1{display:flex;gap:16px;align-items:center;margin:0;color:#24252d!important;font-size:18px!important;font-weight:550!important}#mainApp .header .stats{background:transparent;border:0;box-shadow:none}#mainApp .header .stat-item{background:#f6f7fa;border:0;border-radius:12px;padding:10px 18px}#mainApp .header .stat-value{color:#252731!important}#mainApp .header .stat-label{color:#6b7079!important}</style><style>#crmHead{align-items:center;gap:12px;margin-bottom:16px;padding:15px}#crmHead h1{margin:0;line-height:1.5;font-weight:600!important}#crmHead h1 span{background:#0e4b6e;color:white;font-size:12px;padding:3px 10px;border-radius:30px;font-weight:400;vertical-align:middle}#crmHead .header-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap}#crmHead button{cursor:pointer;margin:0}#crmHead .success{background:#dcfce7;color:#16834b;padding:4px 11px;border-radius:20px;font-size:12px}#overviewCards{margin:0 0 16px}#overviewCards .stats{border-radius:15px;padding:16px 24px;justify-content:space-between;gap:12px;border:1px solid #eaebf2}#overviewCards .stat-value{color:#282b40}</style><style>.footer-note,#vbox .muted:empty{display:none}</style><style>#backupBtn,#importBackupBtn{display:none!important}</style>
