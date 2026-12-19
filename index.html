@@ -2430,7 +2430,19 @@ const V = (() => {
     }
     return { changes, sensitive };
   }
-  function businessBatch(final = false) {
+  /* SUNLIT_TESTABLE_START */
+function sunlitMarkSent(rows, selected, kindOf, setKind) {
+  let changed = 0;
+  rows.forEach((r, i) => {
+    if (selected(i) && kindOf(i) === '草稿') {
+      setKind(i, '已联系');
+      changed++;
+    }
+  });
+  return changed;
+}
+/* SUNLIT_TESTABLE_END */
+function businessBatch(final = false) {
     const next = structuredClone(clients),
       summary = [],
       critical = [],
@@ -3490,10 +3502,15 @@ const V = (() => {
       return;
     }
     if (k === 'sent') {
-      if (confirm('确认选中的草稿均已实际发出？'))
-        rows.forEach((r, i) => {
-          if ($('ok' + i).checked && val('kind' + i) === '草稿') $('kind' + i).value = '已联系';
-        });
+      if (confirm('确认选中的草稿均已实际发出？')) {
+        const changed = sunlitMarkSent(
+          rows,
+          (i) => $('ok' + i).checked,
+          (i) => val('kind' + i),
+          (i, v) => ($('kind' + i).value = v),
+        );
+        if (changed) showToast(changed + ' 条草稿已标记为已联系，请点击“审核并保存所选”写入');
+      }
       if (mode === 'follow') businessBatch();
       return;
     }
