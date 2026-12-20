@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex, nofollow, noarchive">
-    <title>外贸CRM · 云端版 v2</title>
+    <title>外贸CRM · 云端版 v3.2</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
     <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
     <style>
@@ -157,7 +157,7 @@
         <div class="container">
             <div id="unsynced" hidden role="alert" style="position:sticky;top:0;z-index:1000;padding:14px;border:1px solid #dd863c;background:#fff1dd;color:#873100;border-radius:10px;margin:10px 0">
 <strong id="saveNotice"></strong> <button class="btn-primary" id="saveAgain" onclick="retrySync()">再次保存</button> <button class="btn-secondary" onclick="backupAllData()">导出当前备份</button></div>
-<div class="header" id="crmHead"><h1>👥 客户管理 <span>v3.1</span></h1>
+<div class="header" id="crmHead"><h1>👥 客户管理 <span>v3.2</span></h1>
 <div class="header-right">
 <button data-act="find">👤 客户资料库</button><button data-act="download">💾 备份全部数据</button><button data-act="backup">📥 导入备份数据</button>
 <button id="changePwdBtn">🔑 改密</button><button data-act="logout">🔒 锁定</button></div></div><div id="vbar"></div><dialog id="vbox"></dialog>
@@ -1898,7 +1898,7 @@ const V = (() => {
   }
   function ready() {
     $('vbar').innerHTML =
-      button('今日工作台', 'desk') +
+      button('今日工作台', 'desk') + button('客户投诉', 'complaints62') +
       
       button('商机管理', 'deals') +
       button('AI 新增客户', 'new') +
@@ -3029,6 +3029,18 @@ function businessBatch(final = false) {
         ),
     );
   }
+/* SUNLIT_PROFIT_SUMMARY82_START */
+function profitSummary82(o){
+ const has=v=>v!=null&&String(v).trim()!=='', cents=v=>Math.sign(+v||0)*Math.round(Math.abs(+v||0)*100+1e-7),cash=v=>has(v)&&Number.isFinite(+v)&&+v>=0&&Math.abs(+v)<=1e11&&Math.abs(+v*100-Math.round(+v*100))<.001;
+ if(String(o.date||'')<'2027-01-01'||!Array.isArray(o.receipts5)||!o.checked8||!o.completed||!['自营','合作'].includes(o.sourceType8)||o.isPartnerOrder!==(o.sourceType8==='合作')||o.sourceType8==='合作'&&Number(o.share8??50)!==50||has(o.profitOverride)||!o.currency||!cash(o.orderAmount)||![o.procurementCost,o.freight,o.otherFee].every(cash))return null;
+ let net=0,converted=0,got=0;
+ for(let r of o.receipts5){net+=cents(r.net);if(o.currency==='CNY'||has(r.cny))converted+=cents(r.net);got+=cents(o.currency==='CNY'?r.net:r.cny)}
+ if(!net||(!o.closed8&&net!==cents(o.orderAmount))||net!==converted)return null;
+ const gross=got-[o.procurementCost,o.freight,o.otherFee].reduce((s,v)=>s+cents(v),0);
+ const outside=o.sourceType8==='合作'?Math.sign(gross)*Math.round(Math.abs(gross)/2):0;
+ return {gross,company:gross-outside};
+}
+/* SUNLIT_PROFIT_SUMMARY82_END */
   function money(c, d) {
     if (finance === null)
       return (
@@ -3044,12 +3056,7 @@ function businessBatch(final = false) {
     let profits = [],
       missing = 0;
     const lines = f.map((x) => {
-      let n = (v) => (v == null || String(v).trim() === '' ? NaN : Number(v)),
-        p = n(x.profitOverride);
-      if (!Number.isFinite(p))
-        p =
-          (n(x.settlementAmount) - n(x.procurementCost) - n(x.freight) - n(x.otherFee)) /
-          (x.isPartnerOrder ? 2 : 1);
+      const checked=profitSummary82(x);let p=checked?checked.company/100:NaN;
       if (Number.isFinite(p)) profits.push(p);
       else missing++;
       return card(
@@ -3065,8 +3072,8 @@ function businessBatch(final = false) {
               (x.settlementAmount || '待核') +
               ' · 采购成本 ' +
               (x.procurementCost || '待核') +
-              ' · 利润 ' +
-              (Number.isFinite(p) ? p.toFixed(2) : '待核'),
+              ' · 公司所得利润 ' +
+              (Number.isFinite(p) ? p.toFixed(2) : '待核')+' · '+(x.profitSplit?'本人及法人已登记分成':'未登记内部结算'),
           ),
       );
     });
@@ -3080,7 +3087,7 @@ function businessBatch(final = false) {
       ) + list(lines)
     );
   }
-  const tabs = ['概览', '跟进', '背调', '商机', '报价', '订单', '采购', '出货', '财务', 'AI 交接'];
+  const tabs = ['概览', '跟进', '背调', '商机', '报价', '订单', '采购', '出货', '客诉', '财务', 'AI 交接'];
   function profile(c, d) {
     return (
       card(
@@ -3224,6 +3231,7 @@ function businessBatch(final = false) {
       '客户潜力及意向 ' + [c.potential, c.intention].join(' / '),
       '报价 ' + d.q.map((r) => r.quoteNo).join('、'),
       '销售订单 ' + d.o.map((r) => r.orderNo).join('、'),
+      ...arr(c.complaints62).filter(x=>x.status!=='已结案').map(x=>'待处理客诉 '+[x.date,x.orderNo,x.problem||arr(x.items).map(i=>i.name+' '+i.problem).join('；'),x.nextDate,x.nextAction].join(' / ')),
       '待办 ' + [c.nextFollowDate, c.nextAction].join(' '),
       errors.length ? '缺少 ' + errors.join('、') : '',
     ].join('\n');
@@ -3234,6 +3242,103 @@ function businessBatch(final = false) {
       '</textarea>' +
       button('复制交接内容', 'copy')
     );
+  }
+  /* SUNLIT_COMPLAINT_LOGIC_START */
+  function complaintCreate62(client,record){
+    if(!client||client.deleted||!record.id||!record.date||!record.nextDate||!record.nextAction?.trim())throw Error('请选择客户、登记日期并填写下次处理动作及日期');
+    if(!record.problem?.trim()&&!record.items?.length)throw Error('请填写客户投诉问题，或选择具体型号并填写问题');
+    if(record.items?.some(i=>!i.name?.trim()||!i.problem?.trim()||i.qty!==''&&i.qty!=null&&(!(Number(i.qty)>0)||!Number.isFinite(Number(i.qty)))))throw Error('所选型号须有具体问题；数量选填，填入时须大于零');
+    if(record.items?.length&&!record.orderNo)throw Error('具体型号必须来自已核实订单');
+    const prior=Array.isArray(client.complaints62)?client.complaints62:[];
+    if(prior.some(x=>x.id===record.id))throw Error('客诉编号重复');
+    return {...client,complaints62:[...prior,{...record,status:'处理中',history:[]}]};
+  }
+  function complaintUpdate62(client,id,change){
+    if(!client||client.deleted||!Array.isArray(client.complaints62))throw Error('客户或投诉已变化');
+    let matches=client.complaints62.filter(x=>x.id===id);if(matches.length!==1)throw Error('投诉记录不存在或重复');
+    if(!['处理中','已结案'].includes(change.status)||!change.note?.trim()||!change.date)throw Error('请选择处理状态并填写处理记录');
+    if(change.status==='处理中'&&(!change.nextDate||!change.nextAction?.trim()))throw Error('处理中须安排下次处理日期和动作');
+    const old=matches[0];
+    const next={...old,status:change.status,nextDate:change.status==='处理中'?change.nextDate:'',nextAction:change.status==='处理中'?change.nextAction:'',closedDate:change.status==='已结案'?change.date:'',history:[...(old.history||[]),{date:change.date,status:change.status,note:change.note,nextDate:change.nextDate,nextAction:change.nextAction}]};
+    return {...client,complaints62:client.complaints62.map(x=>x.id===id?next:x)};
+  }
+  function complaintOrders62(owned,all){
+    return (owned||[]).filter(o=>!o.deleted&&!o.cancelled&&!o.canceled&&o.orderNo&&(all||[]).filter(x=>!x.deleted&&!x.cancelled&&!x.canceled&&x.orderNo===o.orderNo).length===1);
+  }
+  function complaintItems62(order){
+    return (order.items||[]).map((i,index)=>({...i,index})).filter(i=>i.name&&(!i.kind5||i.kind5==='货品')&&!/^(freight|shipping|discount|运费|物流费|折扣|银行手续费)/i.test(i.name));
+  }
+  /* SUNLIT_COMPLAINT_LOGIC_END */
+  function complaintCard62(c,x,global=false){
+    return card('<b>'+E([global?c.company:'',x.date,x.status,x.orderNo].filter(Boolean).join(' · '))+'</b>'+
+      (x.problem?note(x.problem):'')+arr(x.items).map(i=>note([i.name,i.size,i.qty?'涉及 '+i.qty+' 件':'',i.problem].filter(Boolean).join(' · '))).join('')+
+      (x.status==='已结案'?note('结案 '+(x.closedDate||'')):note('下次处理 '+[x.nextDate,x.nextAction].filter(Boolean).join(' · '),'warn'))+
+      arr(x.history).map(h=>note([h.date,h.status,h.note].join(' · '))).join('')+
+      (global?button('查看客诉','complaintClient62',c.id):button('更新处理 / 结案','complaintUpdate62',x.id)));
+  }
+  function complaintsOf62(c){
+    const cases=arr(c.complaints62);
+    return note('客户实际使用反馈统一记录于此，不等同采购到货外观检验；不修改订单及库存。')+
+      button('登记客诉','complaintNew62','','primary')+
+      list(cases.slice().reverse().map(x=>complaintCard62(c,x)));
+  }
+  function complaintsBoard62(){
+    const cases=clients.filter(c=>!c.deleted).flatMap(c=>arr(c.complaints62).map(x=>({c,x})));
+    show('客户投诉管理',note('待处理 '+cases.filter(({x})=>x.status!=='已结案').length+' · 已结案 '+cases.filter(({x})=>x.status==='已结案').length)+button('选择客户登记','find')+
+      '<h3>处理中</h3>'+list(cases.filter(({x})=>x.status!=='已结案').sort((a,b)=>String(a.x.nextDate).localeCompare(String(b.x.nextDate))).map(({c,x})=>complaintCard62(c,x,true)))+
+      '<h3>已结案</h3>'+list(cases.filter(({x})=>x.status==='已结案').reverse().map(({c,x})=>complaintCard62(c,x,true))));
+  }
+  let complaintSource62=[];
+  function complaintNew62(c){
+    if(!c||c.deleted||!canChange())return;
+    complaintSource62=complaintOrders62(linked(c).o,data.o);
+    show(c.company+' · 登记客诉',note('可不关联具体订单或型号。如已确定是某款产品的问题，从该客户订单中选择；未读取或无法唯一归属的订单不自动匹配。')+
+      grid(input('complaintDate62','反馈日期',today(),'date')+'<label>客户订单（选填）<select id="complaintOrder62"><option value="">不关联具体订单</option>'+
+        complaintSource62.map((o,i)=>'<option value="'+i+'">'+E([o.orderNo,o.orderDate].join(' · '))+'</option>').join('')+'</select></label>')+
+      '<div id="complaintLines62"></div>'+input('complaintProblem62','客户投诉的整体问题（不确定型号时填写）','','area')+
+      grid(input('complaintNext62','下次处理日期',today(),'date')+input('complaintAction62','下一步处理动作',''))+
+      button('保存客诉','complaintSave62','','primary')+button('返回客诉','tab','客诉'));
+    $('complaintOrder62').onchange=()=>{
+      const key=val('complaintOrder62'),o=key===''?null:complaintSource62[Number(key)];
+      $('complaintLines62').innerHTML=o?'<p>选择具体投诉型号（可多选，不选也可保存整体问题）</p>'+complaintItems62(o).map(i=>'<div class="row"><label><input type="checkbox" data-item62="'+i.index+'"> '+E([i.name,i.size,'订单 '+i.qty].join(' · '))+'</label><span hidden style="flex:1">'+
+        '<input id="complaintQty62_'+i.index+'" type="number" min="0" step="any" placeholder="不合格数量（选填）"><input id="complaintLineProblem62_'+i.index+'" placeholder="具体问题"></span></div>').join(''):'';
+      $('complaintLines62').querySelectorAll('input[type=checkbox]').forEach(b=>b.onchange=()=>{b.closest('div').querySelector('span').hidden=!b.checked});
+    };
+  }
+  async function complaintSave62(c){
+    if(!canChange()||!c||c.deleted)return;
+    if(clients.filter(x=>String(x.id)===String(c.id)).length!==1)throw Error('客户ID重复，请先核对客户档案');
+    const key=val('complaintOrder62'),o=key===''?null:complaintSource62[Number(key)];
+    if(key!==''&&!o)throw Error('订单已变化，请重新选择');
+    const date=val('complaintDate62'),nextDate=val('complaintNext62');
+    if(!date||!valid(date)||date>today()||!valid(nextDate)||!nextDate)throw Error('请核对投诉反馈日期和下次处理日期');
+    const items=o?[...$('complaintLines62').querySelectorAll('input[data-item62]:checked')].map(b=>{
+      const i=complaintItems62(o).find(x=>x.index===Number(b.dataset.item62));if(!i)throw Error('型号已变化，请重新选择');
+      const qty=val('complaintQty62_'+i.index),problem=val('complaintLineProblem62_'+i.index);
+      return {piLineId:i.piLineId&&o.items.filter(x=>x.piLineId===i.piLineId).length===1?i.piLineId:'',sourceIndex:i.index,name:i.name,size:i.size||'',orderedQty:i.qty,qty,problem}
+    }):[];
+    const caseRecord={id:genId(),date,orderNo:o?.orderNo||'',problem:val('complaintProblem62'),items,nextDate,nextAction:val('complaintAction62')};
+    const next=clients.map(x=>String(x.id)===String(c.id)?complaintCreate62(x,caseRecord):x);
+    if(await commit(next))await open(c.id,'客诉');
+  }
+  function complaintEdit62(c,id){
+    if(!c||c.deleted||!canChange())return;
+    const x=arr(c.complaints62).find(x=>x.id===id);if(!x)throw Error('未找到客诉');
+    show(c.company+' · 处理客诉',complaintCard62(c,x,true)+
+      select('complaintStatus62','处理状态',['处理中','已结案'],x.status)+
+      input('complaintNote62','处理记录 / 结案结果','','area')+
+      grid(input('complaintNext62','下次处理日期',x.nextDate||today(),'date')+input('complaintAction62','下一步处理动作',x.nextAction||''))+
+      button('保存处理记录','complaintUpdateSave62',x.id,'primary'));
+    $('complaintStatus62').onchange=()=>{for(let id of ['complaintNext62','complaintAction62'])$(id).disabled=val('complaintStatus62')==='已结案'};
+    $('complaintStatus62').onchange();
+  }
+  async function complaintUpdateSave62(c,id){
+    if(!canChange()||!c||c.deleted)return;
+    if(clients.filter(x=>String(x.id)===String(c.id)).length!==1)throw Error('客户ID重复，请先核对客户档案');
+    const nextDate=val('complaintNext62'),status=val('complaintStatus62');if(status==='处理中'&&(!nextDate||!valid(nextDate)))throw Error('请填写有效下次处理日期');
+    const change={date:today(),status,nextDate,nextAction:val('complaintAction62'),note:val('complaintNote62')};
+    const next=clients.map(x=>String(x.id)===String(c.id)?complaintUpdate62(x,id,change):x);
+    if(await commit(next))await open(c.id,'客诉');
   }
   function draw(c, t) {
     current = c.id;
@@ -3248,6 +3353,7 @@ function businessBatch(final = false) {
       () => docs(d.o, 'o'),
       () => docs(d.p, 'p'),
       () => docs(d.s, 's'),
+      () => complaintsOf62(c),
       () => money(c, d),
       () => hand(c, d),
     ][tabs.indexOf(t)]();
@@ -3296,8 +3402,9 @@ function businessBatch(final = false) {
       for (let p of arr(c.projects))
         if (!['成交', '失单', '暂停'].includes(p.stage))
           add(p.date, p.title + ' · ' + (p.action || p.stage), /投诉|紧急/.test(p.action));
+      for (let x of arr(c.complaints62))if(x.status!=='已结案')add(x.nextDate||x.date,'客诉 · '+(x.nextAction||x.problem||x.orderNo),true,true);
       for (let o of d.o) {
-        if (!o.completed)
+        if (!o.completed&&!['已出货','已结案'].includes(o.manualProgress52?.status))
           add(
             o.deliveryDate && valid(o.deliveryDate) ? day(o.deliveryDate, -2) : '',
             o.orderNo + ' 交期 ' + o.deliveryDate,
@@ -3457,12 +3564,12 @@ function businessBatch(final = false) {
       c = get(current);
     if (
       dirty &&
-      ['close', 'open', 'tab', 'deal', 'edit', 'refresh'].includes(k) &&
+      ['close', 'open', 'tab', 'deal', 'edit', 'refresh','complaints62','complaintClient62','complaintNew62','complaintUpdate62'].includes(k) &&
       !confirm('放弃未保存编辑？')
     )
       return;
     if (
-      ['new', 'follow', 'open', 'desk', 'stats', 'find', 'backup', 'deals'].includes(k) &&
+      ['new', 'follow', 'open', 'desk', 'stats', 'find', 'backup', 'deals','complaints62','complaintClient62'].includes(k) &&
       !box.open &&
       $('formPanel').style.display === 'block'
     ) {
@@ -3473,6 +3580,12 @@ function businessBatch(final = false) {
     if (k === 'close') return close();
     if (k === 'open') return open(a);
     if (k === 'tab') return open(current, a);
+    if(k==='complaints62')return complaintsBoard62();
+    if(k==='complaintClient62')return open(a,'客诉');
+    if(k==='complaintNew62')return complaintNew62(c);
+    if(k==='complaintUpdate62')return complaintEdit62(c,a);
+    if(k==='complaintSave62')return complaintSave62(c);
+    if(k==='complaintUpdateSave62')return complaintUpdateSave62(c,a);
     if (k === 'refresh') {
       let n = version;
       await refresh(true);
@@ -3570,7 +3683,7 @@ function businessBatch(final = false) {
       $('fp').value = '';
       let f = await readBin('6aaf8acbffd5d160531b6669', 'financeOrders', pwd);
       if (n === version && box.open) {
-        finance = f;
+        finance = f.filter(o=>String(o.date||'')>='2027-01-01');
         draw(c, '财务');
       }
       return;
